@@ -51,22 +51,19 @@ its public and private attributes and methods.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
     \preformatted{PolyModel$plot_model(
-  model_num = defaults$MODEL_NUM,
   units = defaults$UNITS,
-  fontfamily = defaults$FONTFAMILY
+  interactive = defaults$INTERACTIVE
 )}
     \if{html}{\out{</div>}}
   }
   \subsection{Arguments}{
     \if{html}{\out{<div class="arguments">}}
     \describe{
-      \item{\code{model_num}}{(\code{numeric(1)})
-Number identifying the candidate polynomial model to plot. Defaults to
-1.}
       \item{\code{units}}{(\code{character(1)})
-Units to use for the y-axis label. Defaults to "mu*mol ~~ mol^-1".}
-      \item{\code{fontfamily}}{(\code{character(1)})
-Font family to use for plot text. Defaults to "sans".}
+Units to use for the y-axis label. Defaults to micromole per mole.}
+      \item{\code{interactive}}{(\code{logical(1)})
+Specification for interactive use with \link[plotly:ggplotly]{plotly::ggplotly}. Defaults to
+FALSE.}
     }
     \if{html}{\out{</div>}}
   }

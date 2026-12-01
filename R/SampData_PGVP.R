@@ -119,12 +119,18 @@ SampData_PGVP <- R6::R6Class(
     #' Generate useful diagnostic plots for the current analysis.
     #'
     #' @param units (`character(1)`)
-    #'   Units to use for the y-axis label. Defaults to "mu*mol ~~ mol^-1".
+    #'   Units to use for the y-axis label. Defaults to micromole per mole.
+    #' @param interactive (`logical(1)`)
+    #'   Specification for interactive use with [plotly::ggplotly]. Defaults to
+    #'   FALSE.
     #'
     #' @return The calling object invisibly.
-    plot_data = function(units = defaults$UNITS) {
+    plot_data = function(
+      units = defaults$UNITS,
+      interactive = defaults$INTERACTIVE
+    ) {
       if (!is.null(private$vendor_results)) {
-        super$plot_data(units)
+        super$plot_data(units, interactive)
 
         # Plotting percent differences between the vendor assigned value and the
         # NIST calculated value by sample id.
@@ -168,11 +174,8 @@ SampData_PGVP <- R6::R6Class(
           ) +
           ggplot2::scale_shape(name = NULL) +
           ggplot2::scale_x_discrete(guide = ggplot2::guide_axis(n.dodge = 2)) +
-          ggplot2::labs(
-            x = NULL,
-            y = str2expression(paste0("Amount ~~ Fraction ~~ (", units, ")"))
-          ) +
-          ggplot2::theme_bw()
+          ggplot2::labs(x = NULL, y = paste0("Amount Fraction (", units, ")")) +
+          .rich_theme(interactive)
       }
 
       invisible(self)

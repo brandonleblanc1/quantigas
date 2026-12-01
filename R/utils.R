@@ -62,3 +62,30 @@ theme_publication <- function(
       strip.text = ggplot2::element_text(face = "bold")
     ))
 }
+
+.rich_annotate <- function(label, x, y, interactive) {
+  geom <- if (interactive) "text" else ggtext::GeomRichText
+  x <- if (interactive) x + 0.05 else x
+  ggplot2::annotate(geom, label = label, x = x, y = y, hjust = 0, vjust = 1)
+}
+
+.rich_theme <- function(interactive) {
+  if (interactive) {
+    ggplot2::theme_bw()
+  } else {
+    ggplot2::theme_bw() +
+      ggplot2::theme(
+        axis.title.x = ggtext::element_markdown(),
+        axis.title.y = ggtext::element_markdown()
+      )
+  }
+}
+
+.gls_mean <- function(x, sigma) {
+  ones <- rep(1, length(x))
+  sigma_inv <- MASS::ginv(sigma)
+  denom <- as.numeric(t(ones) %*% sigma_inv %*% ones)
+  w <- sigma_inv %*% ones / denom
+
+  tibble::tibble_row(mu = as.numeric(t(w) %*% x), se = sqrt(1 / denom))
+}

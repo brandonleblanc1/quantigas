@@ -115,14 +115,17 @@ Variables to group by when performing calculation. Defaults to
   Generate useful diagnostic plots for the current analysis.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
-    \preformatted{SampData$plot_data(units = defaults$UNITS)}
+    \preformatted{SampData$plot_data(units = defaults$UNITS, interactive = defaults$INTERACTIVE)}
     \if{html}{\out{</div>}}
   }
   \subsection{Arguments}{
     \if{html}{\out{<div class="arguments">}}
     \describe{
       \item{\code{units}}{(\code{character(1)})
-Units to use for the y-axis label. Defaults to "mu*mol ~~ mol^-1".}
+Units to use for the y-axis label. Defaults to micromole per mole.}
+      \item{\code{interactive}}{(\code{logical(1)})
+Specification for interactive use with \link[plotly:ggplotly]{plotly::ggplotly}. Defaults to
+FALSE.}
     }
     \if{html}{\out{</div>}}
   }

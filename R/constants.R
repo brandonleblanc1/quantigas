@@ -31,9 +31,10 @@ defaults$CF <- 1
 defaults$UCF <- 0
 defaults$SUMM_COLS <- "sample_id"
 defaults$MODEL_NUM <- 1
-defaults$UNITS <- "mu*mol ~~ mol^-1"
+defaults$UNITS <- "μmol mol<sup>−1</sup>"
 defaults$FONTFAMILY <- "sans"
 defaults$FONTSIZE <- 11
+defaults$INTERACTIVE <- FALSE
 
 lockEnvironment(defaults, bindings = TRUE)
 

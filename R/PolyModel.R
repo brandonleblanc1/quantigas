@@ -33,9 +33,6 @@ PolyModel <- R6::R6Class(
         "    simulation summary: tbl_df [",
         paste0(dim(private$sim_summ), collapse = " x "),
         "]\n",
-        "    coefficients data: tbl_df [",
-        paste0(dim(private$beta_cov), collapse = " x "),
-        "]\n",
         "    ratio residuals plot: ",
         ifelse(is.null(private$r_resid_plot), "NULL\n", "ggplot\n"),
         "    amount residuals plot: ",
@@ -55,126 +52,125 @@ PolyModel <- R6::R6Class(
     #' @description
     #' Plot the selected model's analysis function.
     #'
-    #' @param model_num (`numeric(1)`)
-    #'   Number identifying the candidate polynomial model to plot. Defaults to
-    #'   1.
     #' @param units (`character(1)`)
-    #'   Units to use for the y-axis label. Defaults to "mu*mol ~~ mol^-1".
-    #' @param fontfamily (`character(1)`)
-    #'   Font family to use for plot text. Defaults to "sans".
+    #'   Units to use for the y-axis label. Defaults to micromole per mole.
+    #' @param interactive (`logical(1)`)
+    #'   Specification for interactive use with [plotly::ggplotly]. Defaults to
+    #'   FALSE.
     #'
     #' @return The calling object invisibly.
     plot_model = function(
-      model_num = defaults$MODEL_NUM,
       units = defaults$UNITS,
-      fontfamily = defaults$FONTFAMILY
+      interactive = defaults$INTERACTIVE
     ) {
+      if (is.null(private$selected_model)) {
+        self$simulate()
+      }
+
       model_info <- private$models %>%
-        dplyr::filter(.data$model_num == .env$model_num)
+        dplyr::filter(model_num == private$selected_model)
 
       beta <- model_info$beta[[1]]
 
-      # Building model formula to display on plot.
-      model_form <- c(
-        "c ==",
-        purrr::imap_chr(signif(beta, 5), \(val, i) {
-          if (i == 1) {
-            as.character(val)
+      # Substituting coefficients into model formula for display on plot.
+      model_form <- stringr::str_remove(model_info$forms, "c ~ ") %>%
+        {
+          if (stringr::str_starts(., "0")) {
+            stringr::str_remove(., "0 \\+ ")
           } else {
-            coef <- if (val > 0) "+ {val}" else "- {-val}"
-            stringr::str_glue("{stringr::str_glue(coef)} ~~ r^{i - 1}")
+            stringr::str_replace(., "1", "I") %>%
+              stringr::str_split_1("\\+") %>%
+              stringr::str_trim()
           }
-        })
-      ) %>%
-        stringr::str_flatten(collapse = " ")
+        } %>%
+        stringr::str_replace(
+          "\\(r\\^([:digit:])\\)",
+          "<i>r</i><sup>\\1</sup>"
+        ) %>%
+        purrr::imap_chr(\(form, i) {
+          coef <- signif(beta[i], 5)
+          if (i == 1) {
+            stringr::str_replace(form, "I", as.character(coef))
+          } else {
+            str_coef <- if (coef > 0) "+ {coef}" else "− {-coef}"
+            stringr::str_replace(form, "I", stringr::str_glue(str_coef))
+          }
+        }) %>%
+        c("<i>c</i> =", .) %>%
+        stringr::str_flatten(" ")
 
       # Generating text elements to display on plot.
-      plot_text <- if (inherits(self, "PolyModel_Replicates")) {
-        list(
-          grid::textGrob(
-            str2expression(paste("R^2 ==", signif(model_info$adj_r_sq))),
-            x = 0.15,
-            y = 0.9,
-            just = "left"
-          ),
-          grid::textGrob(
-            str2expression(paste("tau ==", signif(model_info$tau))),
-            x = 0.15,
-            y = 0.85,
-            just = "left"
-          ),
-          grid::textGrob(
-            str2expression(paste("nu ==", signif(model_info$nu, digits = 3))),
-            x = 0.15,
-            y = 0.8,
-            just = "left"
-          )
-        )
-      } else if (inherits(self, "PolyModel_Correlated")) {
-        list(
-          grid::textGrob(
-            str2expression(paste("R^2 ==", signif(model_info$adj_r_sq))),
-            x = 0.15,
-            y = 0.9,
-            just = "left"
-          ),
-          grid::textGrob(
-            str2expression(paste("tau ==", signif(model_info$tau))),
-            x = 0.15,
-            y = 0.85,
-            just = "left"
-          )
-        )
+      plot_text <- if (
+        inherits(self, c("PolyModel_Correlated", "PolyModel_Replicates"))
+      ) {
+        c(
+          model_form,
+          paste("<i>R</i><sup>2</sup> =", signif(model_info$adj_r_sq)),
+          paste("τ =", signif(model_info$tau))
+        ) %>%
+          stringr::str_flatten("<br>")
       }
 
       # Generating points defined by the analysis function.
       r_vals <- seq(
         min(private$cal_data$r),
         max(private$cal_data$r),
-        length = 1000
+        length = 200
       )
-      c_vals <- vapply(
-        r_vals,
-        \(r) {
-          eval(str2expression(model_info$funcs))(r, beta)
-        },
-        numeric(1)
-      )
+      c_vals <- self$predict(r_vals)
+      q68 <- apply(c_vals, 1, \(row) {
+        quantile(row, c(0.16, 0.84), names = FALSE)
+      })
+      q95 <- apply(c_vals, 1, \(row) {
+        quantile(row, c(0.025, 0.975), names = FALSE)
+      })
 
-      private$model_plot <- private$cal_data %>%
-        ggplot2::ggplot(ggplot2::aes(x = r, y = c)) +
-        ggplot2::geom_line(
-          data = tibble::tibble(r = r_vals, c = c_vals),
-          alpha = 0.5,
-          linetype = 2
+      ribbon_df <- tibble::tibble(
+        r = r_vals,
+        c = rowMeans(c_vals),
+        q68 = split(q68, col(q68)),
+        q95 = split(q95, col(q95))
+      ) %>%
+        tidyr::unnest_wider(c(q68, q95), names_sep = "_") %>%
+        tidyr::pivot_longer_spec(tibble::tribble(
+          ~.name  , ~.value , ~type    ,
+          "q68_1" , "lower" , "68% CI" ,
+          "q68_2" , "upper" , "68% CI" ,
+          "q95_1" , "lower" , "95% CI" ,
+          "q95_2" , "upper" , "95% CI"
+        ))
+
+      private$model_plot <- ggplot2::ggplot(
+        mapping = ggplot2::aes(x = r, y = c)
+      ) +
+        ggplot2::geom_ribbon(
+          ggplot2::aes(ymin = lower, ymax = upper, fill = type),
+          data = ribbon_df,
+          alpha = 0.5
         ) +
+        ggplot2::geom_line(data = ribbon_df, linetype = 2) +
         ggplot2::geom_pointrange(
           ggplot2::aes(ymin = c - uc, ymax = c + uc),
+          data = private$cal_data,
           size = 0.25
         ) +
         ggplot2::geom_errorbar(
           ggplot2::aes(xmin = r - ur, xmax = r + ur),
+          data = private$cal_data,
           width = 0
         ) +
-        ggplot2::annotation_custom(rlang::inject(grid::grobTree(
-          grid::textGrob(
-            str2expression(model_form),
-            x = 0.15,
-            y = 0.95,
-            just = "left"
-          ),
-          !!!plot_text,
-          gp = grid::gpar(
-            col = "#494F55",
-            fontsize = 11,
-            fontfamily = fontfamily
-          )
-        ))) +
+        .rich_annotate(
+          plot_text,
+          1.05 * min(r_vals),
+          0.95 * max(c_vals),
+          interactive
+        ) +
+        ggplot2::scale_fill_manual(name = NULL, values = c("red", "skyblue")) +
         ggplot2::labs(
           x = "Ratio",
-          y = str2expression(paste0("Amount ~~ Fraction ~~ (", units, ")"))
+          y = paste0("Amount Fraction (", units, ")")
         ) +
-        ggplot2::theme_bw()
+        .rich_theme(interactive)
 
       invisible(self)
     },
@@ -196,11 +192,7 @@ PolyModel <- R6::R6Class(
     #'
     #' @return A `list` of attributes.
     get_data = function() {
-      rlang::list2(
-        !!!super$get_data(),
-        sim_summ = private$sim_summ,
-        beta_cov = private$beta_cov
-      )
+      rlang::list2(!!!super$get_data(), sim_summ = private$sim_summ)
     },
 
     #' @description
@@ -232,9 +224,6 @@ PolyModel <- R6::R6Class(
     # [tibble::tibble]: Summary of residuals from the Monte Carlo simulation
     # for both ratios and amount fractions.
     sim_summ = NULL,
-
-    # [tibble::tibble]: Covariance of coefficients for chosen model.
-    beta_cov = NULL,
 
     # [ggplot2::ggplot]: Plot of the standardized ratio residuals for each
     # candidate model.
@@ -280,11 +269,10 @@ PolyModel <- R6::R6Class(
           )
         })
 
-      # Removing 0th degree elements.
       tibble::tibble(
-        model_num = degrees[-1],
-        forms = forms[-1],
-        funcs = funcs[-1]
+        model_num = degrees,
+        forms = c("c ~ 0 + I(r^1)", forms[-1]),
+        funcs = c("\\(rho, beta) sum(beta * rho^c(1))", funcs[-1])
       )
     },
 
@@ -382,26 +370,6 @@ PolyModel <- R6::R6Class(
         ) +
         ggplot2::labs(title = tlabel, x = NULL, y = "Residual") +
         ggplot2::theme_bw()
-    },
-
-    # This function calculates the covariances and correlations of the model
-    # coefficients.
-    calc_beta_cov = function(beta, beta_mc) {
-      n_coef <- length(beta)
-      row_names <- seq_along(beta) %>%
-        purrr::map_chr(\(i) stringr::str_c("b", i))
-      col_names <- c("value", "uncert", rep("cov", n_coef), rep("cor", n_coef))
-
-      robustbase::covMcd(t(beta_mc))$cov %>%
-        rbind(beta, sqrt(diag(.)), ., stats::cov2cor(.)) %>%
-        t() %>%
-        `rownames<-`(row_names) %>%
-        `colnames<-`(col_names) %>%
-        tibble::as_tibble(
-          .name_repair = "unique_quiet",
-          rownames = "coefficient"
-        ) %>%
-        dplyr::relocate(coefficient)
     }
   )
 )

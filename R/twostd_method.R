@@ -35,13 +35,10 @@ twostd_method <- function(cal_obj, filt_samples = "") {
     dplyr::arrange(c, sample_set) %>%
     dplyr::mutate(
       dplyr::across(tidyselect::where(is.factor), forcats::fct_drop),
-      sample_id = forcats::fct_reorder(sample_id, c),
-      sample_set = forcats::fct_inorder(sample_set)
+      sample_id = forcats::fct_reorder(sample_id, c)
     )
 
-  ratio_mc <- cal_obj$get_mc()$ratio_mc[
-    as.numeric(levels(cal_data$sample_set)),
-  ]
+  ratio_mc <- cal_obj$get_mc()$ratio_mc[cal_data$sample_set, ]
   amount_mc <- stats::rnorm(
     2 * ncol(ratio_mc),
     mean = cal_data$c[!duplicated(cal_data$sample_id)],
@@ -63,17 +60,13 @@ twostd_method <- function(cal_obj, filt_samples = "") {
   pred_mc <- c1 + (1 - r1) * (c2 - c1) / (r2 - r1)
   pred_sigma <- robustbase::covMcd(pred_mc)$cov
 
-  # Calculating weighted average and corresponding variance.
-  ones <- rep(1, nrow(pred_sigma))
-  sigma_inv <- MASS::ginv(pred_sigma)
-  denom <- as.numeric(t(ones) %*% sigma_inv %*% ones)
-  w <- sigma_inv %*% ones / denom
-
   # Summarizing results.
-  tibble::tibble_row(
-    sample_id = cal_obj$get_info()$control,
-    amount = as.numeric(t(w) %*% colMeans(pred_mc)),
-    uamount = sqrt(1 / denom),
-    uamount_rel = 100 * uamount / amount
-  )
+  .gls_mean(colMeans(pred_mc), pred_sigma) %>%
+    dplyr::mutate(
+      sample_id = cal_obj$get_info()$control,
+      amount = mu,
+      uamount = se,
+      uamount_rel = 100 * uamount / amount,
+      .keep = "none"
+    )
 }

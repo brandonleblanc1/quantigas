@@ -44,8 +44,7 @@ PolyModel_Correlated <- R6::R6Class(
         dplyr::arrange(c, sample_set) %>%
         dplyr::mutate(
           dplyr::across(tidyselect::where(is.factor), forcats::fct_drop),
-          sample_id = forcats::fct_reorder(sample_id, c),
-          sample_set = forcats::fct_inorder(sample_set)
+          sample_id = forcats::fct_reorder(sample_id, c)
         )
 
       # Getting initial values for rho and sigma, as well as lower and upper
@@ -72,9 +71,7 @@ PolyModel_Correlated <- R6::R6Class(
       private$nu <- private$n_repl - private$n_std
 
       # Subsetting ratio MC samples for relevant data.
-      private$r_mc <- cal_mc$ratio_mc[
-        as.numeric(levels(private$cal_data$sample_set)),
-      ]
+      private$r_mc <- cal_mc$ratio_mc[private$cal_data$sample_set, ]
 
       subsets <- purrr::map(private$init_vals$sample_id, \(samp) {
         which(rownames(cal_mc$ratio_sigma) == samp)
@@ -240,6 +237,7 @@ PolyModel_Correlated <- R6::R6Class(
         t()
 
       private$beta_mc <- param_mc[-(1:(private$n_std + 1)), ]
+      dim(private$beta_mc) <- dim(private$beta_mc) %||% c(1, K)
 
       # Generating random amount fraction samples from a normal distribution.
       private$c_mc <- stats::rnorm(
@@ -322,14 +320,13 @@ PolyModel_Correlated <- R6::R6Class(
           "c\\(.+\\)(?=\\))"
         )))
 
-        seq_along(powers) %>%
-          purrr::map(\(i) {
-            if (is.matrix(data)) {
-              sweep(data^powers[i], 2, private$beta_mc[i, ], FUN = "*")
-            } else {
-              outer(data^powers[i], private$beta_mc[i, ])
-            }
-          }) %>%
+        purrr::imap(powers, \(pow, i) {
+          if (is.matrix(data)) {
+            sweep(data^pow, 2, private$beta_mc[i, ], FUN = "*")
+          } else {
+            outer(data^pow, private$beta_mc[i, ])
+          }
+        }) %>%
           purrr::reduce(`+`) %>%
           sweep(2, private$lambda_mc, FUN = "+")
       }

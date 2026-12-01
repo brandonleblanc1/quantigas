@@ -150,7 +150,10 @@ COGASData <- R6::R6Class(
         private$method_summ(...) %>%
         private$instrument_calc() %>%
         private$calc_ratios(...) %>%
-        dplyr::mutate(dplyr::across(port:day_set, forcats::as_factor))
+        dplyr::mutate(dplyr::across(
+          port:day_set & !sample_set,
+          forcats::as_factor
+        ))
 
       # Generating the cleaned data set. Any data labeled "DNI" gets filtered
       # out, but these entries are initially necessary to ensure metadata is
@@ -174,17 +177,12 @@ COGASData <- R6::R6Class(
         dplyr::relocate(tidyselect::ends_with("ratio"), .after = day_set) %>%
         dplyr::arrange(sample_id, sample_set)
 
-      # Finding subset of raw data that corresponds to samples kept in the
-      # cleaned dataset.
-      cleaned_subset <- as.numeric(as.character(
-        private$cleaned_data$sample_set
-      ))
-
+      # Calculating robust estimates of covariance for cleaned data.
       private$response_sigma <- robustbase::covMcd(t(private$response_mc[
-        cleaned_subset,
+        private$cleaned_data$sample_set,
       ]))$cov
       private$ratio_sigma <- robustbase::covMcd(t(private$ratio_mc[
-        cleaned_subset,
+        private$cleaned_data$sample_set,
       ]))$cov
 
       invisible(self)
@@ -210,7 +208,7 @@ COGASData <- R6::R6Class(
         list(response = private$response_mc, ratio = private$ratio_mc),
         \(mat, name) {
           sweep(
-            mat[as.numeric(as.character(private$cleaned_data$sample_set)), ],
+            mat[private$cleaned_data$sample_set, ],
             1,
             private$cleaned_data[[name]]
           )
@@ -226,31 +224,23 @@ COGASData <- R6::R6Class(
       )
 
       private$summ_stats <- purrr::map(var_subsets, \(sub) {
-        # Calculating weighted average and the corresponding variance for each
-        # subset.
+        # Calculating weighted average and the corresponding uncertainty for
+        # each subset.
         n <- length(sub)
-        ones <- rep(1, n)
         summary <- purrr::imap(sigma, \(mat, name) {
-          sigma_inv <- MASS::ginv(mat[sub, sub])
-          denom <- as.numeric(t(ones) %*% sigma_inv %*% ones)
-          w <- sigma_inv %*% ones / denom
-
-          list(
-            mu = as.numeric(t(w) %*% private$cleaned_data[[name]][sub]),
-            var = 1 / denom
-          )
+          .gls_mean(private$cleaned_data[[name]][sub], mat[sub, sub])
         })
 
         tibble::tibble(
           avg_response = summary$response$mu,
           sd_w = robustbase::Qn(centered$response[sub, ]),
           sd_b = sqrt(sum(sigma$response[sub, sub])),
-          sd_total = sqrt(summary$response$var),
+          sd_total = summary$response$se,
           rsd_total = 100 * sd_total / avg_response,
           avg_ratio = summary$ratio$mu,
           u_w = robustbase::Qn(centered$ratio[sub, ]),
           u_b = sqrt(sum(sigma$ratio[sub, sub])),
-          u_total = sqrt(summary$ratio$var),
+          u_total = summary$ratio$se,
           ru_total = 100 * u_total / avg_ratio,
           n_repl = n
         )
@@ -266,9 +256,12 @@ COGASData <- R6::R6Class(
     #'
     #' @return The calling object invisibly.
     plot_data = function() {
+      # Summarizing data for use in plots.
+      self$summarize_data()
+
       # Plotting ratios and responses, normalized to their respective averages,
-      # for each `break_set` to understand how well the drift correction
-      # procedure is working.
+      # for each `break_set` to understand temporal trends and how well the
+      # drift correction procedure is working.
       private$drift_plot <- private$raw_data %>%
         dplyr::filter_out(dplyr::when_any(
           sample_id %in% c(private$zero_gas, misc$PRECONDITION),
@@ -288,8 +281,9 @@ COGASData <- R6::R6Class(
           "norm_response" , "value" , "Response" ,
           "norm_ratio"    , "value" , "Ratio"
         )) %>%
+        dplyr::filter_out(sample_id == private$control, type == "Ratio") %>%
         ggplot2::ggplot(ggplot2::aes(
-          x = as.numeric(sample_set),
+          x = sample_set,
           y = value,
           color = sample_id
         )) +
@@ -309,35 +303,94 @@ COGASData <- R6::R6Class(
         ggplot2::labs(x = NULL, y = "Normalized Value") +
         ggplot2::theme_bw()
 
-      # Getting unnested ratios for violin plots.
-      unnested <- private$ratio_mc[
-        as.numeric(as.character(private$cleaned_data$sample_set)),
-      ] %>%
+      # Getting unnested ratios for density plots.
+      unnested <- private$ratio_mc[private$cleaned_data$sample_set, ] %>%
         tibble::as_tibble(.name_repair = "unique_quiet") %>%
         dplyr::bind_cols(private$cleaned_data) %>%
         tidyr::pivot_longer(tidyselect::starts_with("..."))
 
+      dens_summ <- unnested %>%
+        dplyr::summarise(dens = list(density(value)), .by = sample_id) %>%
+        dplyr::left_join(private$summ_stats, by = "sample_id") %>%
+        dplyr::rowwise() %>%
+        dplyr::mutate(
+          dens_fun = list(stats::approxfun(dens$x, dens$y)),
+          avg_dens = dens_fun(avg_ratio),
+          std_int = list(seq(
+            avg_ratio - u_total,
+            avg_ratio + u_total,
+            length = 200
+          )),
+          std_dens = list(dens_fun(std_int)),
+          exp_int = list(seq(
+            avg_ratio - 2 * u_total,
+            avg_ratio + 2 * u_total,
+            length = 200
+          )),
+          exp_dens = list(dens_fun(exp_int))
+        ) %>%
+        dplyr::ungroup()
+
+      ribbon_df <- dens_summ %>%
+        dplyr::select(sample_id, std_int:exp_dens) %>%
+        tidyr::unnest(!sample_id)
+
       # Plotting distribution of each replicate ratio by sample id, overlaid
       # with their location and uncertainty estimates.
-      private$replicate_plot <- ggplot2::ggplot(
-        mapping = ggplot2::aes(x = sample_id)
-      ) +
-        ggplot2::geom_violin(
-          ggplot2::aes(y = value, fill = break_set, group = sample_set),
+      private$replicate_plot <- ggplot2::ggplot() +
+        ggplot2::geom_ribbon(
+          ggplot2::aes(x = std_int, ymin = -std_dens, ymax = 0),
+          data = ribbon_df,
+          fill = "red",
+          alpha = 0.5
+        ) +
+        ggplot2::geom_ribbon(
+          ggplot2::aes(x = exp_int, ymin = -exp_dens, ymax = 0),
+          data = ribbon_df,
+          fill = "skyblue",
+          alpha = 0.5
+        ) +
+        ggplot2::geom_segment(
+          ggplot2::aes(
+            x = avg_ratio,
+            xend = avg_ratio,
+            y = 0,
+            yend = -avg_dens
+          ),
+          data = dens_summ
+        ) +
+        ggplot2::geom_density(
+          ggplot2::aes(x = value, y = -ggplot2::after_stat(density)),
+          data = unnested
+        ) +
+        ggplot2::geom_density(
+          ggplot2::aes(x = value, fill = break_set, group = sample_set),
           data = unnested,
-          position = "identity",
-          quantile.linetype = 3,
-          quantile.color = "black",
-          alpha = 0.6
+          alpha = 0.5
         ) +
         ggplot2::geom_pointrange(
-          ggplot2::aes(y = ratio, ymin = ratio - uratio, ymax = ratio + uratio),
+          ggplot2::aes(
+            x = ratio,
+            xmin = ratio - uratio,
+            xmax = ratio + uratio,
+            y = 0
+          ),
           data = private$cleaned_data,
-          size = 0.25
+          linewidth = 1.5
         ) +
         ggplot2::scale_fill_viridis_d(name = "Break Set") +
-        ggplot2::labs(x = NULL, y = "Ratio") +
-        ggplot2::theme_bw()
+        ggplot2::labs(x = "Ratio", y = NULL) +
+        ggplot2::coord_flip() +
+        ggplot2::facet_wrap(
+          ggplot2::vars(sample_id),
+          scale = "free",
+          nrow = ceiling(nrow(dens_summ) / 10)
+        ) +
+        ggplot2::theme_bw() +
+        ggplot2::theme(
+          axis.text.x = ggplot2::element_blank(),
+          axis.ticks.x = ggplot2::element_blank()
+        )
 
       invisible(self)
     },
@@ -566,24 +619,25 @@ COGASData <- R6::R6Class(
     # This function takes the raw data from the current analysis and performs
     # operations depending on the selected instrument.
     instrument_calc = function(raw) {
-      if (private$instrument == instruments$HORIBA_NDIR) {
-        # Adding quantization error to uncertainties before propagating.
-        # These values are based on digital resolution of instrument
-        # and assuming a uniform distribution for the uncertainty about any
-        # particular response.
-        resolution <- if (private$compound == compounds$CARBON_DIOXIDE) {
-          0.01
+      # Adding quantization error to uncertainties before propagating.
+      # These values are based on digital resolution of instrument
+      # and assuming a uniform distribution for the uncertainty about any
+      # particular response.
+      resolution <- if (private$instrument == instruments$HORIBA_NDIR) {
+        if (private$compound == compounds$CARBON_DIOXIDE) {
+          1e-2
         } else {
-          0.1
+          1e-1
         }
-        raw %>% dplyr::mutate(uresponse = sqrt(uresponse^2 + resolution^2 / 12))
       } else if (
         private$instrument %in% c(instruments$LOW_CHEMI, instruments$HIGH_CHEMI)
       ) {
-        raw %>% dplyr::mutate(uresponse = sqrt(uresponse^2 + (1e-5)^2 / 12))
+        1e-5
       } else {
-        raw
+        0
       }
+
+      raw %>% dplyr::mutate(uresponse = sqrt(uresponse^2 + resolution^2 / 12))
     },
 
     # This function takes the raw data from the current analysis and performs
@@ -649,7 +703,7 @@ COGASData <- R6::R6Class(
       # rows match up with the raw data.
       private$control_mc <- apply(private$response_mc, 2, \(col) {
         stats::approx(
-          x = x_control,
+          x_control,
           y = col[x_control],
           xout = x_out,
           na.rm = FALSE
@@ -664,7 +718,7 @@ COGASData <- R6::R6Class(
       raw %>%
         dplyr::mutate(
           control = stats::approx(
-            x = x_control,
+            x_control,
             y = response[x_control],
             xout = x_out,
             na.rm = FALSE

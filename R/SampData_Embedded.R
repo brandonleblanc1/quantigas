@@ -25,6 +25,7 @@ SampData_Embedded <- R6::R6Class(
     #' @return The calling object invisibly.
     clean_data = function(cal_obj, filt_samples, ...) {
       cal_data <- cal_obj$get_data()
+      cal_mc <- cal_obj$get_mc()
 
       private$raw_data <- cal_data$raw_data
       private$cleaned_data <- cal_data$cleaned_data %>%
@@ -33,7 +34,9 @@ SampData_Embedded <- R6::R6Class(
           tidyselect::where(is.factor),
           forcats::fct_drop
         ))
-      private$ratio_mc <- cal_obj$get_mc()$ratio_mc
+      private$ratio_mc <- cal_mc$ratio_mc
+      private$response_sigma <- cal_mc$response_sigma
+      private$ratio_sigma <- cal_mc$ratio_sigma
 
       invisible(self)
     }

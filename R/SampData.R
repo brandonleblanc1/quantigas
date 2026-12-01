@@ -93,17 +93,11 @@ SampData <- R6::R6Class(
     #'
     #' @return The calling object invisibly.
     calc_amounts = function(model_obj, summ_cols = defaults$SUMM_COLS) {
-      # Finding subset of raw data that corresponds to samples kept in the
-      # cleaned dataset.
-      cleaned_subset <- as.numeric(as.character(
-        private$cleaned_data$sample_set
-      ))
-
       if (inherits(model_obj, "ModelBuilder")) {
         control_mc <- model_obj$predict()
-        private$amount_mc <- model_obj$predict(private$ratio_mc)[
-          cleaned_subset,
-        ]
+        private$amount_mc <- model_obj$predict(private$ratio_mc[
+          private$cleaned_data$sample_set,
+        ])
       } else {
         stopifnot(c("amount", "uamount") %in% names(model_obj))
 
@@ -113,9 +107,12 @@ SampData <- R6::R6Class(
           mean = model_obj[["amount"]],
           sd = model_obj[["uamount"]]
         )
-        private$amount_mc <- sweep(private$ratio_mc, 2, control_mc, FUN = "*")[
-          cleaned_subset,
-        ]
+        private$amount_mc <- sweep(
+          private$ratio_mc[private$cleaned_data$sample_set, ],
+          2,
+          control_mc,
+          FUN = "*"
+        )
       }
 
       # Calculating covariance matrix.
@@ -131,20 +128,17 @@ SampData <- R6::R6Class(
 
       # Summarizing results.
       private$amounts <- purrr::map(var_subsets, \(sub) {
-        # Calculating weighted average and the corresponding variance for each
-        # subset.
-        ones <- rep(1, length(sub))
-        sigma_inv <- MASS::ginv(sigma[sub, sub])
-        denom <- as.numeric(t(ones) %*% sigma_inv %*% ones)
-        w <- sigma_inv %*% ones / denom
-
-        tibble::tibble(
-          amount = as.numeric(t(w) %*% rowMeans(private$amount_mc[sub, ])),
-          uamount = sqrt(1 / denom)
-        )
+        # Calculating weighted average and the corresponding uncertainty for
+        # each subset.
+        .gls_mean(rowMeans(private$amount_mc[sub, ]), sigma[sub, sub])
       }) %>%
         dplyr::bind_rows(.id = "subset") %>%
         tidyr::separate_wider_delim(subset, ".", names = summ_cols) %>%
+        dplyr::select(
+          tidyselect::all_of(summ_cols),
+          amount = mu,
+          uamount = se
+        ) %>%
         tibble::add_row(
           sample_id = as.factor(private$control),
           amount = mean(control_mc),
@@ -160,10 +154,16 @@ SampData <- R6::R6Class(
     #' Generate useful diagnostic plots for the current analysis.
     #'
     #' @param units (`character(1)`)
-    #'   Units to use for the y-axis label. Defaults to "mu*mol ~~ mol^-1".
+    #'   Units to use for the y-axis label. Defaults to micromole per mole.
+    #' @param interactive (`logical(1)`)
+    #'   Specification for interactive use with [plotly::ggplotly]. Defaults to
+    #'   FALSE.
     #'
     #' @return The calling object invisibly.
-    plot_data = function(units = defaults$UNITS) {
+    plot_data = function(
+      units = defaults$UNITS,
+      interactive = defaults$INTERACTIVE
+    ) {
       if (!inherits(self, "SampData_Embedded")) {
         super$plot_data()
       }
@@ -185,7 +185,7 @@ SampData <- R6::R6Class(
 
         violin_layer <- if (any(additional_cols)) {
           fill_var <- names(private$amounts)[additional_cols][1]
-          scale_name <- stringr::str_split(fill_var, "_")[[1]] %>%
+          scale_name <- stringr::str_split_1(fill_var, "_") %>%
             stringr::str_to_title() %>%
             stringr::str_flatten(collapse = " ")
 
@@ -227,11 +227,8 @@ SampData <- R6::R6Class(
             data = private$amounts,
             size = 0.1
           ) +
-          ggplot2::labs(
-            x = NULL,
-            y = str2expression(paste0("Amount ~~ Fraction ~~ (", units, ")"))
-          ) +
-          ggplot2::theme_bw()
+          ggplot2::labs(x = NULL, y = paste0("Amount Fraction (", units, ")")) +
+          .rich_theme(interactive)
       }
 
       invisible(self)

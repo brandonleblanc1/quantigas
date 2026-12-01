@@ -104,12 +104,18 @@ SampData_QA <- R6::R6Class(
     #' Generate useful diagnostic plots for the current analysis.
     #'
     #' @param units (`character(1)`)
-    #'   Units to use for the y-axis label. Defaults to "mu*mol ~~ mol^-1".
+    #'   Units to use for the y-axis label. Defaults to micromole per mole.
+    #' @param interactive (`logical(1)`)
+    #'   Specification for interactive use with [plotly::ggplotly]. Defaults to
+    #'   FALSE.
     #'
     #' @return The calling object invisibly.
-    plot_data = function(units = defaults$UNITS) {
+    plot_data = function(
+      units = defaults$UNITS,
+      interactive = defaults$INTERACTIVE
+    ) {
       if (!is.null(private$amounts)) {
-        super$plot_data(units)
+        super$plot_data(units, interactive)
 
         # Plotting amount fractions and expanded uncertainties of both the
         # certified and current values.
@@ -133,11 +139,8 @@ SampData_QA <- R6::R6Class(
             position = ggplot2::position_dodge(0.5)
           ) +
           ggplot2::scale_shape(name = NULL) +
-          ggplot2::labs(
-            x = NULL,
-            y = str2expression(paste0("Amount ~~ Fraction ~~ (", units, ")"))
-          ) +
-          ggplot2::theme_bw()
+          ggplot2::labs(x = NULL, y = paste0("Amount Fraction (", units, ")")) +
+          .rich_theme(interactive)
       }
 
       invisible(self)
