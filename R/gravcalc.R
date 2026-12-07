@@ -12,12 +12,13 @@
 #' @returns A [tibble::tibble] of results for the sample cylinders.
 #'
 #' @export
-gravcalc <- function(filepath, control) {
+gravcalc <- function(filepath, control, ...) {
   mass_obj <- COGASData$new(list(
     filepath = filepath,
-    instrument = "BALANCE",
+    instrument = "KRISS_BAL",
     compound = NA,
-    control = control
+    control = control,
+    ...
   ))
 
   # Computing differences instead of ratios.
@@ -42,18 +43,12 @@ gravcalc <- function(filepath, control) {
     dplyr::relocate(tidyselect::ends_with("diff"), .after = day_set) %>%
     dplyr::arrange(sample_id, sample_set)
 
+  diff_sigma <- robustbase::covMcd(t(diff_mc[cleaned_data$sample_set, ]))$cov
+
   # Summarizing results.
-  diff_mc %>%
-    tibble::as_tibble(
-      .name_repair = "unique_quiet",
-      rownames = "sample_set"
-    ) %>%
-    dplyr::left_join(cleaned_data, ., by = "sample_set") %>%
-    tidyr::pivot_longer(tidyselect::starts_with("...")) %>%
-    dplyr::summarise(
-      diff = robustbase::huberM(value)$mu,
-      udiff = robustbase::Qn(value),
-      u_rel = 100 * udiff / diff,
-      .by = sample_id
-    )
+  split(seq_len(nrow(cleaned_data)), cleaned_data$sample_id) %>%
+    purrr::map(\(sub) {
+      .gls_mean(cleaned_data$diff[sub], diff_sigma[sub, sub])
+    }) %>%
+    dplyr::bind_rows(.id = "sample_id")
 }

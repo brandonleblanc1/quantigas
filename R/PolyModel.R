@@ -41,6 +41,8 @@ PolyModel <- R6::R6Class(
         ifelse(is.null(private$r_mc_plot), "NULL\n", "ggplot\n"),
         "    amount mc residuals plot: ",
         ifelse(is.null(private$c_mc_plot), "NULL\n", "ggplot\n"),
+        "    parameter correlation plot: ",
+        ifelse(is.null(private$param_corr_plot), "NULL\n", "ggplot\n"),
         "    analysis function plot: ",
         ifelse(is.null(private$model_plot), "NULL\n", "ggplot\n"),
         sep = ""
@@ -207,6 +209,7 @@ PolyModel <- R6::R6Class(
         c_resid_plot = private$c_resid_plot,
         r_mc_plot = private$r_mc_plot,
         c_mc_plot = private$c_mc_plot,
+        param_corr_plot = private$param_corr_plot,
         model_plot = private$model_plot
       )
     }
@@ -221,7 +224,7 @@ PolyModel <- R6::R6Class(
     # `matrix`: Monte Carlo samples for the optimized model coefficients.
     beta_mc = NULL,
 
-    # [tibble::tibble]: Summary of residuals from the Monte Carlo simulation
+    # [tibble::tibble]: Summary of residuals from the uncertainty simulation
     # for both ratios and amount fractions.
     sim_summ = NULL,
 
@@ -233,12 +236,16 @@ PolyModel <- R6::R6Class(
     # for each candidate model.
     c_resid_plot = NULL,
 
-    # [ggplot2::ggplot]: Plot of the ratio residuals from the MC simulation.
+    # [ggplot2::ggplot]: Plot of the ratio residuals from the uncertainty
+    # simulation.
     r_mc_plot = NULL,
 
-    # [ggplot2::ggplot]: Plot of the amount fraction residuals from the MC
-    # simulation.
+    # [ggplot2::ggplot]: Plot of the amount fraction residuals from the
+    # uncertainty simulation.
     c_mc_plot = NULL,
+
+    # [ggplot2::ggplot]: Plot of the correlation between parameters.
+    param_corr_plot = NULL,
 
     # [ggplot2::ggplot]: Plot of the selected model's analysis function.
     model_plot = NULL,

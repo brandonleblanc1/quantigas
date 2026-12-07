@@ -9,8 +9,6 @@ misc$SUMMARIZED <- "SUMMARIZED"
 misc$TIME_SERIES <- "TIME_SERIES"
 misc$DO_NOT_INCLUDE <- "DNI"
 misc$PRECONDITION <- "PRECONDITION"
-misc$NU_MIN <- 3
-misc$NU_MAX <- 100
 
 lockEnvironment(misc, bindings = TRUE)
 
@@ -32,8 +30,6 @@ defaults$UCF <- 0
 defaults$SUMM_COLS <- "sample_id"
 defaults$MODEL_NUM <- 1
 defaults$UNITS <- "μmol mol<sup>−1</sup>"
-defaults$FONTFAMILY <- "sans"
-defaults$FONTSIZE <- 11
 defaults$INTERACTIVE <- FALSE
 
 lockEnvironment(defaults, bindings = TRUE)
@@ -74,5 +70,6 @@ instruments$AMETEK_NDUV <- "AMETEK_NDUV"
 instruments$LOW_CHEMI <- "LOW_CHEMI"
 instruments$HIGH_CHEMI <- "HIGH_CHEMI"
 instruments$GAS_CHROM <- "GAS_CHROM"
+instruments$KRISS_BAL <- "KRISS_BAL"
 
 lockEnvironment(instruments, bindings = TRUE)

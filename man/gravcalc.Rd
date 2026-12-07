@@ -4,7 +4,7 @@
 \alias{gravcalc}
 \title{Calculate Gravimetric Results}
 \usage{
-gravcalc(filepath, control)
+gravcalc(filepath, control, ...)
 }
 \arguments{
 \item{filepath}{(\code{character(1)})

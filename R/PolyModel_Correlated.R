@@ -54,7 +54,7 @@ PolyModel_Correlated <- R6::R6Class(
         dplyr::select(
           sample_id,
           rho0 = avg_ratio,
-          sigma0 = u_total,
+          sigma0 = ratio_se,
           c,
           uc,
           n = n_repl
@@ -68,7 +68,6 @@ PolyModel_Correlated <- R6::R6Class(
 
       private$n_std <- nrow(private$init_vals)
       private$n_repl <- sum(private$init_vals$n)
-      private$nu <- private$n_repl - private$n_std
 
       # Subsetting ratio MC samples for relevant data.
       private$r_mc <- cal_mc$ratio_mc[private$cal_data$sample_set, ]
@@ -79,6 +78,7 @@ PolyModel_Correlated <- R6::R6Class(
         unlist()
 
       private$r_sigma <- cal_mc$ratio_sigma[subsets, subsets]
+      private$nu <- 1 / mean(cov2cor(private$r_sigma)) - private$n_std
     },
 
     #' @description
@@ -142,9 +142,7 @@ PolyModel_Correlated <- R6::R6Class(
       private$models <- private$build_models() %>%
         dplyr::mutate(
           # Running the optimization algorithm for each candidate model.
-          opt = furrr::future_map2(forms, funcs, \(form, func) {
-            private$run_opt(form, func)
-          })
+          opt = furrr::future_map2(forms, funcs, private$run_opt)
         ) %>%
         dplyr::rowwise() %>%
         dplyr::mutate(
@@ -152,6 +150,7 @@ PolyModel_Correlated <- R6::R6Class(
           rho = list(opt$solution[1:private$n_std]),
           tau = exp(opt$solution[(private$n_std + 1)]),
           beta = list(opt$solution[-(1:(private$n_std + 1))]),
+          c_control = sum(beta),
           xi = list(vapply(
             rho,
             \(r) eval(str2expression(funcs))(r, beta),
@@ -225,7 +224,15 @@ PolyModel_Correlated <- R6::R6Class(
       # The pseudo-inverse is used instead of the direct inverse to handle
       # cases where strong correlation between parameters results in a singular
       # Hessian.
-      private$p_sigma <- MASS::ginv(hess)
+      p_names <- c(
+        private$init_vals$sample_id,
+        "tau",
+        purrr::map_chr(seq_len(length(model_info$beta[[1]])), \(i) {
+          paste0("beta", i)
+        })
+      )
+      private$p_sigma <- MASS::ginv(hess) %>%
+        `dimnames<-`(list(p_names, p_names))
 
       # Drawing samples from the multivariate distribution defined by the
       # parameter covariance matrix.
@@ -236,8 +243,8 @@ PolyModel_Correlated <- R6::R6Class(
       ) %>%
         t()
 
-      private$beta_mc <- param_mc[-(1:(private$n_std + 1)), ]
-      dim(private$beta_mc) <- dim(private$beta_mc) %||% c(1, K)
+      private$beta_mc <- param_mc[-(1:(private$n_std + 1)), ] %>%
+        `dim<-`(dim(.) %||% c(1, K))
 
       # Generating random amount fraction samples from a normal distribution.
       private$c_mc <- stats::rnorm(
@@ -278,9 +285,10 @@ PolyModel_Correlated <- R6::R6Class(
         c_zscore = c_resid / c_uresid
       )
 
-      # # Generating summary plots of residuals.
+      # Generating summary plots of residuals and parameters.
       private$r_mc_plot <- private$plot_mc_resid("r", r_resid)
       private$c_mc_plot <- private$plot_mc_resid("c", c_resid)
+      private$param_corr_plot <- .corr_plot(private$p_sigma)
 
       invisible(self)
     },
@@ -324,7 +332,7 @@ PolyModel_Correlated <- R6::R6Class(
           if (is.matrix(data)) {
             sweep(data^pow, 2, private$beta_mc[i, ], FUN = "*")
           } else {
-            outer(data^pow, private$beta_mc[i, ])
+            data^pow %o% private$beta_mc[i, ]
           }
         }) %>%
           purrr::reduce(`+`) %>%

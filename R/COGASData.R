@@ -61,7 +61,7 @@ COGASData <- R6::R6Class(
       }
 
       rlang::inject(self$clean_data(
-        !!!params[!names(params) %in% names(private)]
+        !!!params[names(params) %notin% names(private)]
       ))
     },
 
@@ -94,6 +94,12 @@ COGASData <- R6::R6Class(
         "    correction factor u: ",
         private$ucf,
         "\n",
+        "    nkp explained var: ",
+        private$nkp_rsq,
+        "\n",
+        "    effective sample size: ",
+        private$nkp_neff,
+        "\n",
         "    response mc samples: matrix [",
         paste0(dim(private$response_mc), collapse = " x "),
         "]\n",
@@ -109,6 +115,9 @@ COGASData <- R6::R6Class(
         "    ratio covariance: matrix [",
         paste0(dim(private$ratio_sigma), collapse = " x "),
         "]\n",
+        "    ratio means covariance: matrix [",
+        paste0(dim(private$mean_ratio_sigma), collapse = " x "),
+        "]\n",
         "    raw data: tbl_df [",
         paste0(dim(private$raw_data), collapse = " x "),
         "]\n",
@@ -122,6 +131,10 @@ COGASData <- R6::R6Class(
         ifelse(is.null(private$drift_plot), "NULL\n", "ggplot\n"),
         "    replicates plot: ",
         ifelse(is.null(private$replicate_plot), "NULL\n", "ggplot\n"),
+        "    samples correlation plot: ",
+        ifelse(is.null(private$samp_corr_plot), "NULL\n", "ggplot\n"),
+        "    replicates correlation plot: ",
+        ifelse(is.null(private$repl_corr_plot), "NULL\n", "ggplot\n"),
         sep = ""
       )
 
@@ -177,7 +190,7 @@ COGASData <- R6::R6Class(
         dplyr::relocate(tidyselect::ends_with("ratio"), .after = day_set) %>%
         dplyr::arrange(sample_id, sample_set)
 
-      # Calculating robust estimates of covariance for cleaned data.
+      # Calculating robust covariance estimates for cleaned data.
       private$response_sigma <- robustbase::covMcd(t(private$response_mc[
         private$cleaned_data$sample_set,
       ]))$cov
@@ -226,23 +239,24 @@ COGASData <- R6::R6Class(
       private$summ_stats <- purrr::map(var_subsets, \(sub) {
         # Calculating weighted average and the corresponding uncertainty for
         # each subset.
-        n <- length(sub)
         summary <- purrr::imap(sigma, \(mat, name) {
           .gls_mean(private$cleaned_data[[name]][sub], mat[sub, sub])
         })
 
         tibble::tibble(
           avg_response = summary$response$mu,
+          response_se = summary$response$se,
+          response_rse = 100 * response_se / avg_response,
           sd_w = robustbase::Qn(centered$response[sub, ]),
-          sd_b = sqrt(sum(sigma$response[sub, sub])),
-          sd_total = summary$response$se,
-          rsd_total = 100 * sd_total / avg_response,
+          sd_t = sqrt(sum(sigma$response[sub, sub])),
+          sd_b = sqrt(sd_t^2 - sd_w^2),
           avg_ratio = summary$ratio$mu,
+          ratio_se = summary$ratio$se,
+          ratio_rse = 100 * ratio_se / avg_ratio,
           u_w = robustbase::Qn(centered$ratio[sub, ]),
-          u_b = sqrt(sum(sigma$ratio[sub, sub])),
-          u_total = summary$ratio$se,
-          ru_total = 100 * u_total / avg_ratio,
-          n_repl = n
+          u_t = sqrt(sum(sigma$ratio[sub, sub])),
+          u_b = sqrt(u_t^2 - u_w^2),
+          n_repl = length(sub)
         )
       }) %>%
         dplyr::bind_rows(.id = "subset") %>%
@@ -282,10 +296,14 @@ COGASData <- R6::R6Class(
           "norm_ratio"    , "value" , "Ratio"
         )) %>%
         dplyr::filter_out(sample_id == private$control, type == "Ratio") %>%
+        dplyr::mutate(type = forcats::as_factor(type)) %>%
         ggplot2::ggplot(ggplot2::aes(
           x = sample_set,
           y = value,
-          color = sample_id
+          color = forcats::fct_relevel(
+            sample_id,
+            c(private$control, sort(levels(sample_id)[-1]))
+          )
         )) +
         ggplot2::geom_line(ggplot2::aes(
           linetype = type,
@@ -293,12 +311,15 @@ COGASData <- R6::R6Class(
         )) +
         ggplot2::geom_point(ggplot2::aes(shape = type), size = 2) +
         ggplot2::scale_color_viridis_d(name = "Sample ID", option = "turbo") +
-        ggplot2::scale_linetype_manual(name = NULL, values = c(1, 3)) +
-        ggplot2::scale_shape_manual(name = NULL, values = c(19, 1)) +
+        ggplot2::scale_linetype_manual(name = NULL, values = c(3, 1)) +
+        ggplot2::scale_shape_manual(name = NULL, values = c(1, 19)) +
         ggplot2::guides(
           shape = ggplot2::guide_legend(order = 1),
           linetype = ggplot2::guide_legend(order = 1),
-          color = ggplot2::guide_legend(override.aes = list(linetype = 0))
+          color = ggplot2::guide_legend(
+            override.aes = list(linetype = 0),
+            ncol = 1
+          )
         ) +
         ggplot2::labs(x = NULL, y = "Normalized Value") +
         ggplot2::theme_bw()
@@ -317,14 +338,14 @@ COGASData <- R6::R6Class(
           dens_fun = list(stats::approxfun(dens$x, dens$y)),
           avg_dens = dens_fun(avg_ratio),
           std_int = list(seq(
-            avg_ratio - u_total,
-            avg_ratio + u_total,
+            avg_ratio - ratio_se,
+            avg_ratio + ratio_se,
             length = 200
           )),
           std_dens = list(dens_fun(std_int)),
           exp_int = list(seq(
-            avg_ratio - 2 * u_total,
-            avg_ratio + 2 * u_total,
+            avg_ratio - 2 * ratio_se,
+            avg_ratio + 2 * ratio_se,
             length = 200
           )),
           exp_dens = list(dens_fun(exp_int))
@@ -384,13 +405,26 @@ COGASData <- R6::R6Class(
         ggplot2::facet_wrap(
           ggplot2::vars(sample_id),
           scale = "free",
-          nrow = ceiling(nrow(dens_summ) / 10)
+          nrow = ceiling(nrow(dens_summ) / 7)
         ) +
         ggplot2::theme_bw() +
         ggplot2::theme(
           axis.text.x = ggplot2::element_blank(),
           axis.ticks.x = ggplot2::element_blank()
         )
+
+      sigma_decomp <- .nkp_decomp(
+        private$ratio_sigma,
+        nrow(private$summ_stats),
+        min(private$summ_stats$n_repl)
+      )
+
+      private$nkp_rsq <- sigma_decomp$r_sq
+      private$nkp_neff <- sigma_decomp$n_eff
+      private$mean_ratio_sigma <- sigma_decomp$A / sigma_decomp$n_eff
+
+      private$samp_corr_plot <- .corr_plot(private$mean_ratio_sigma)
+      private$repl_corr_plot <- .corr_plot(sigma_decomp$B)
 
       invisible(self)
     },
@@ -410,7 +444,9 @@ COGASData <- R6::R6Class(
         control = private$control,
         zero_gas = private$zero_gas,
         cf = private$cf,
-        ucf = private$ucf
+        ucf = private$ucf,
+        nkp_rsq = private$nkp_rsq,
+        nkp_neff = private$nkp_neff
       )
     },
 
@@ -426,7 +462,8 @@ COGASData <- R6::R6Class(
         control_mc = private$control_mc,
         ratio_mc = private$ratio_mc,
         response_sigma = private$response_sigma,
-        ratio_sigma = private$ratio_sigma
+        ratio_sigma = private$ratio_sigma,
+        mean_ratio_sigma = private$mean_ratio_sigma
       )
     },
 
@@ -453,7 +490,9 @@ COGASData <- R6::R6Class(
     get_plots = function() {
       list(
         drift_plot = private$drift_plot,
-        replicate_plot = private$replicate_plot
+        replicate_plot = private$replicate_plot,
+        samp_corr_plot = private$samp_corr_plot,
+        repl_corr_plot = private$repl_corr_plot
       )
     },
 
@@ -492,6 +531,12 @@ COGASData <- R6::R6Class(
     # `numeric(1)`: Uncertainty associated with the correction factor.
     ucf = NULL,
 
+    # `numeric(1)`: Fraction of explained variance from NKP decomposition.
+    nkp_rsq = NULL,
+
+    # `numeric(1)`: Effective replicate sample size from NKP decomposition.
+    nkp_neff = NULL,
+
     # `matrix`: Monte Carlo samples for responses.
     response_mc = NULL,
 
@@ -504,8 +549,11 @@ COGASData <- R6::R6Class(
     # `matrix`: Covariance matrix for responses.
     response_sigma = NULL,
 
-    # `matrix`: Covariance matrix for ratios
+    # `matrix`: Covariance matrix for ratios.
     ratio_sigma = NULL,
+
+    # `matrix`: Covariance matrix for ratio means from NKP decomposition.
+    mean_ratio_sigma = NULL,
 
     # [tibble::tibble]: Raw data from the current analysis.
     raw_data = NULL,
@@ -523,6 +571,12 @@ COGASData <- R6::R6Class(
     # [ggplot2::ggplot]: Plot of replicate ratios with uncertainty bars for
     # each sample.
     replicate_plot = NULL,
+
+    # [ggplot2::ggplot]: Plot of average correlation between samples.
+    samp_corr_plot = NULL,
+
+    # [ggplot2::ggplot]: Plot of average correlation between replicates.
+    repl_corr_plot = NULL,
 
     make_col_names = function() {
       default_names <- c("date_time", "port", "sample_id")
@@ -562,6 +616,7 @@ COGASData <- R6::R6Class(
           readr::read_csv(
             I(txt),
             col_names = private$make_col_names(),
+            progress = FALSE,
             show_col_types = FALSE
           )
         }) %>%
@@ -633,6 +688,8 @@ COGASData <- R6::R6Class(
         private$instrument %in% c(instruments$LOW_CHEMI, instruments$HIGH_CHEMI)
       ) {
         1e-5
+      } else if (private$instrument == instruments$KRISS_BAL) {
+        1e-3
       } else {
         0
       }
