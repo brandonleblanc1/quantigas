@@ -18,19 +18,19 @@ attributes and methods.
   \itemize{
     \item \href{#method-CalData-initialize}{\code{CalData$new()}}
     \item \href{#method-CalData-print}{\code{CalData$print()}}
+    \item \href{#method-CalData-get_mats}{\code{CalData$get_mats()}}
     \item \href{#method-CalData-get_data}{\code{CalData$get_data()}}
     \item \href{#method-CalData-clone}{\code{CalData$clone()}}
   }
 }
 \if{html}{\out{<details><summary>Inherited methods</summary>
 <ul>
-  <li><span class="pkg-link" data-pkg="quantigas" data-topic="COGASData" data-id="clean_data"><a href='../../quantigas/html/COGASData.html#method-COGASData-clean_data'><code>COGASData$clean_data()</code></a></span></li>
+  <li><span class="pkg-link" data-pkg="quantigas" data-topic="COGASData" data-id="clean"><a href='../../quantigas/html/COGASData.html#method-COGASData-clean'><code>COGASData$clean()</code></a></span></li>
   <li><span class="pkg-link" data-pkg="quantigas" data-topic="COGASData" data-id="get_info"><a href='../../quantigas/html/COGASData.html#method-COGASData-get_info'><code>COGASData$get_info()</code></a></span></li>
-  <li><span class="pkg-link" data-pkg="quantigas" data-topic="COGASData" data-id="get_mc"><a href='../../quantigas/html/COGASData.html#method-COGASData-get_mc'><code>COGASData$get_mc()</code></a></span></li>
   <li><span class="pkg-link" data-pkg="quantigas" data-topic="COGASData" data-id="get_plots"><a href='../../quantigas/html/COGASData.html#method-COGASData-get_plots'><code>COGASData$get_plots()</code></a></span></li>
-  <li><span class="pkg-link" data-pkg="quantigas" data-topic="COGASData" data-id="plot_data"><a href='../../quantigas/html/COGASData.html#method-COGASData-plot_data'><code>COGASData$plot_data()</code></a></span></li>
+  <li><span class="pkg-link" data-pkg="quantigas" data-topic="COGASData" data-id="plot"><a href='../../quantigas/html/COGASData.html#method-COGASData-plot'><code>COGASData$plot()</code></a></span></li>
   <li><span class="pkg-link" data-pkg="quantigas" data-topic="COGASData" data-id="save_object"><a href='../../quantigas/html/COGASData.html#method-COGASData-save_object'><code>COGASData$save_object()</code></a></span></li>
-  <li><span class="pkg-link" data-pkg="quantigas" data-topic="COGASData" data-id="summarize_data"><a href='../../quantigas/html/COGASData.html#method-COGASData-summarize_data'><code>COGASData$summarize_data()</code></a></span></li>
+  <li><span class="pkg-link" data-pkg="quantigas" data-topic="COGASData" data-id="summarize"><a href='../../quantigas/html/COGASData.html#method-COGASData-summarize'><code>COGASData$summarize()</code></a></span></li>
 </ul>
 </details>}}
 \if{html}{\out{<hr>}}
@@ -53,8 +53,8 @@ following columns:
 \itemize{
 \item sample_id (\code{character}): sample ids
 \item c_cert (\code{numeric}): certified amount fractions
-\item uc_cert (\code{numeric}): uncertainties associated with the amount
-fractions
+\item uc_cert (\code{numeric}): standard uncertainties
+\item corr (\code{list}): dictionary mapping correlations between samples
 }}
     }
     \if{html}{\out{</div>}}
@@ -76,6 +76,23 @@ fractions
   }
   \subsection{Returns}{
     The calling object invisibly.
+  }
+}
+
+\if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-CalData-get_mats"></a>}}
+\if{latex}{\out{\hypertarget{method-CalData-get_mats}{}}}
+\subsection{\code{CalData$get_mats()}}{
+  Get all private attributes containing matrices. If all attributes are
+not needed at the same time, it can be convenient to select a specific
+one from the function call, i.e. \code{get_mats()$response_mc}.
+  \subsection{Usage}{
+    \if{html}{\out{<div class="r">}}
+    \preformatted{CalData$get_mats()}
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Returns}{
+    A \code{list} of attributes.
   }
 }
 

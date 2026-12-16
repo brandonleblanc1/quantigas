@@ -14,11 +14,11 @@ measurements. This object is typically constructed via its derived classes,
   \itemize{
     \item \href{#method-COGASData-initialize}{\code{COGASData$new()}}
     \item \href{#method-COGASData-print}{\code{COGASData$print()}}
-    \item \href{#method-COGASData-clean_data}{\code{COGASData$clean_data()}}
-    \item \href{#method-COGASData-summarize_data}{\code{COGASData$summarize_data()}}
-    \item \href{#method-COGASData-plot_data}{\code{COGASData$plot_data()}}
+    \item \href{#method-COGASData-clean}{\code{COGASData$clean()}}
+    \item \href{#method-COGASData-summarize}{\code{COGASData$summarize()}}
+    \item \href{#method-COGASData-plot}{\code{COGASData$plot()}}
     \item \href{#method-COGASData-get_info}{\code{COGASData$get_info()}}
-    \item \href{#method-COGASData-get_mc}{\code{COGASData$get_mc()}}
+    \item \href{#method-COGASData-get_mats}{\code{COGASData$get_mats()}}
     \item \href{#method-COGASData-get_data}{\code{COGASData$get_data()}}
     \item \href{#method-COGASData-get_plots}{\code{COGASData$get_plots()}}
     \item \href{#method-COGASData-save_object}{\code{COGASData$save_object()}}
@@ -30,7 +30,7 @@ measurements. This object is typically constructed via its derived classes,
 \if{latex}{\out{\hypertarget{method-COGASData-initialize}{}}}
 \subsection{\code{COGASData$new()}}{
   Create a new \code{COGASData} object. Automatically calls
-\href{#method-clean_data}{\code{clean_data()}}.
+\href{#method-COGASData-clean}{\code{COGASData$clean()}}.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
     \preformatted{COGASData$new(params)}
@@ -77,9 +77,9 @@ default values.}
 }
 
 \if{html}{\out{<hr>}}
-\if{html}{\out{<a id="method-COGASData-clean_data"></a>}}
-\if{latex}{\out{\hypertarget{method-COGASData-clean_data}{}}}
-\subsection{\code{COGASData$clean_data()}}{
+\if{html}{\out{<a id="method-COGASData-clean"></a>}}
+\if{latex}{\out{\hypertarget{method-COGASData-clean}{}}}
+\subsection{\code{COGASData$clean()}}{
   Read in and clean the data from the current analysis. Currently only has
 support for reading data from a CSV file containing all of the raw data
 scraped from a COGAS Excel workbook. Based on the instrument used,
@@ -94,7 +94,7 @@ associated with the "bad" data is still accurately reflected in the
 "good" data, and these data points can be easily filtered out.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
-    \preformatted{COGASData$clean_data(...)}
+    \preformatted{COGASData$clean(...)}
     \if{html}{\out{</div>}}
   }
   \subsection{Arguments}{
@@ -110,14 +110,14 @@ associated with the "bad" data is still accurately reflected in the
 }
 
 \if{html}{\out{<hr>}}
-\if{html}{\out{<a id="method-COGASData-summarize_data"></a>}}
-\if{latex}{\out{\hypertarget{method-COGASData-summarize_data}{}}}
-\subsection{\code{COGASData$summarize_data()}}{
+\if{html}{\out{<a id="method-COGASData-summarize"></a>}}
+\if{latex}{\out{\hypertarget{method-COGASData-summarize}{}}}
+\subsection{\code{COGASData$summarize()}}{
   Compute summary statistics on the cleaned data according to the supplied
 grouping variables.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
-    \preformatted{COGASData$summarize_data(summ_cols = defaults$SUMM_COLS)}
+    \preformatted{COGASData$summarize(summ_cols = defaults$SUMM_COLS)}
     \if{html}{\out{</div>}}
   }
   \subsection{Arguments}{
@@ -135,13 +135,13 @@ Variables to group by when performing calculation. Defaults to
 }
 
 \if{html}{\out{<hr>}}
-\if{html}{\out{<a id="method-COGASData-plot_data"></a>}}
-\if{latex}{\out{\hypertarget{method-COGASData-plot_data}{}}}
-\subsection{\code{COGASData$plot_data()}}{
+\if{html}{\out{<a id="method-COGASData-plot"></a>}}
+\if{latex}{\out{\hypertarget{method-COGASData-plot}{}}}
+\subsection{\code{COGASData$plot()}}{
   Generate useful diagnostic plots for the current analysis.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
-    \preformatted{COGASData$plot_data()}
+    \preformatted{COGASData$plot()}
     \if{html}{\out{</div>}}
   }
   \subsection{Returns}{
@@ -168,15 +168,15 @@ convenient to select a specific one from the function call, i.e.
 }
 
 \if{html}{\out{<hr>}}
-\if{html}{\out{<a id="method-COGASData-get_mc"></a>}}
-\if{latex}{\out{\hypertarget{method-COGASData-get_mc}{}}}
-\subsection{\code{COGASData$get_mc()}}{
-  Get all private attributes containing MC samples. If all attributes are
+\if{html}{\out{<a id="method-COGASData-get_mats"></a>}}
+\if{latex}{\out{\hypertarget{method-COGASData-get_mats}{}}}
+\subsection{\code{COGASData$get_mats()}}{
+  Get all private attributes containing matrices. If all attributes are
 not needed at the same time, it can be convenient to select a specific
-one from the function call, i.e. \code{get_mc()$response_mc}.
+one from the function call, i.e. \code{get_mats()$response_mc}.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
-    \preformatted{COGASData$get_mc()}
+    \preformatted{COGASData$get_mats()}
     \if{html}{\out{</div>}}
   }
   \subsection{Returns}{

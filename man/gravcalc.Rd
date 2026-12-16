@@ -12,6 +12,8 @@ Path to the data file.}
 
 \item{control}{(\code{character(1)})
 Name of the control sample throughout the data file.}
+
+\item{...}{Additional arguments to initialize a \link{COGASData} object.}
 }
 \value{
 A \link[tibble:tibble]{tibble::tibble} of results for the sample cylinders.

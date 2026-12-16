@@ -77,16 +77,15 @@ SampData_QA <- R6::R6Class(
     #' @description
     #' Calculate amount fractions and uncertainties for unknown samples, and
     #' additionally calculate differences between the certified amount
-    #' fractions and the current calculations. The parameters needed in the
-    #' call to
-    #' [`SampData$calc_amounts()`](SampData#method-SampData-calc_amounts) must
-    #' be passed through `...`.
+    #' fractions and the current estimates The parameters needed in the
+    #' call to [`SampData$calculate()`](#method-SampData-calculate) must be
+    #' passed through `...`.
     #'
     #' @param ... Additional named arguments.
     #'
     #' @return The calling object invisibly.
-    calc_amounts = function(...) {
-      super$calc_amounts(...)
+    calculate = function(...) {
+      super$calculate(...)
 
       private$amounts <- private$amounts %>%
         dplyr::left_join(private$cert_data, by = "sample_id") %>%
@@ -110,12 +109,12 @@ SampData_QA <- R6::R6Class(
     #'   FALSE.
     #'
     #' @return The calling object invisibly.
-    plot_data = function(
+    plot = function(
       units = defaults$UNITS,
       interactive = defaults$INTERACTIVE
     ) {
       if (!is.null(private$amounts)) {
-        super$plot_data(units, interactive)
+        super$plot(units, interactive)
 
         # Plotting amount fractions and expanded uncertainties of both the
         # certified and current values.

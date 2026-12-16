@@ -4,9 +4,7 @@
 #' building an error-in-variables model with all replicates data. It inherits
 #' from the [PolyModel] class and thus has access to its public and private
 #' attributes and methods.
-#'
-#' @export
-PolyModel_Replicates <- R6::R6Class(
+.PolyModel_Replicates <- R6::R6Class(
   classname = "PolyModel_Replicates",
   lock_class = TRUE,
   inherit = PolyModel,

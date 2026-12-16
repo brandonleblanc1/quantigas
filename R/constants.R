@@ -28,7 +28,11 @@ defaults$ZERO_GAS <- "N2"
 defaults$CF <- 1
 defaults$UCF <- 0
 defaults$SUMM_COLS <- "sample_id"
+defaults$FILT_SAMPLES <- ""
+defaults$TRAIN_MODELS <- seq(0, 3)
 defaults$MODEL_NUM <- 1
+defaults$DATA <- NULL
+defaults$USE_TAU <- TRUE
 defaults$UNITS <- "μmol mol<sup>−1</sup>"
 defaults$INTERACTIVE <- FALSE
 

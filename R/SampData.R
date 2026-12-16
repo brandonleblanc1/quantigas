@@ -30,9 +30,9 @@ SampData <- R6::R6Class(
       if ("cal_obj" %in% names(params)) {
         stopifnot(inherits(params$cal_obj, "CalData"))
 
-        cal_info <- cal_obj$get_info()
+        cal_info <- params$cal_obj$get_info()
 
-        if (inherits(self, "SampData_Embedded")) {
+        if ("filepath" %notin% names(params)) {
           super$initialize(rlang::list2(
             !!!cal_info,
             filepath = NULL,
@@ -62,13 +62,56 @@ SampData <- R6::R6Class(
         "    amount mc samples: matrix [",
         paste0(dim(private$amount_mc), collapse = " x "),
         "]\n",
+        "    amount covariance: matrix [",
+        paste0(dim(private$amount_sigma), collapse = " x "),
+        "]\n",
         "    calculated amounts: tbl_df [",
         paste0(dim(private$amounts), collapse = " x "),
         "]\n",
         "    amount fraction plot: ",
         ifelse(is.null(private$amount_plot), "NULL\n", "ggplot\n"),
+        "    amount correlation plot: ",
+        ifelse(is.null(private$amt_corr_plot), "NULL\n", "ggplot\n"),
         sep = ""
       )
+
+      invisible(self)
+    },
+
+    #' @description
+    #' Read in and clean the data from the current analysis. Explicitly
+    #' reimplemented here to override the default [COGASData] method and
+    #' pull the data from a [CalData] object when the sample(s) of interest
+    #' is(are) analyzed concurrently with the calibration data. In this case,
+    #' a parameter named `filt_samples` must be passed to indicate which ones
+    #' to pull from the calibration data.
+    #'
+    #' @param ... Additional named arguments.
+    #'
+    #' @return The calling object invisibly.
+    clean = function(...) {
+      args <- list(...)
+      if ("cal_obj" %in% names(args)) {
+        stopifnot("filt_samples" %in% names(args))
+        cal_data <- args$cal_obj$get_data()
+        cal_mats <- args$cal_obj$get_mats()
+
+        private$raw_data <- cal_data$raw_data
+        private$cleaned_data <- cal_data$cleaned_data %>%
+          dplyr::mutate(row_id = seq_len(dplyr::n())) %>%
+          dplyr::filter(sample_id %in% args$filt_samples) %>%
+          dplyr::mutate(dplyr::across(
+            tidyselect::where(is.factor),
+            forcats::fct_drop
+          ))
+        private$ratio_mc <- cal_mats$ratio_mc[private$cleaned_data$row_id, ]
+        private$ratio_sigma <- cal_mats$ratio_sigma[
+          private$cleaned_data$row_id,
+          private$cleaned_data$row_id
+        ]
+      } else {
+        super$clean(...)
+      }
 
       invisible(self)
     },
@@ -92,12 +135,10 @@ SampData <- R6::R6Class(
     #'   "sample_id".
     #'
     #' @return The calling object invisibly.
-    calc_amounts = function(model_obj, summ_cols = defaults$SUMM_COLS) {
+    calculate = function(model_obj, summ_cols = defaults$SUMM_COLS) {
       if (inherits(model_obj, "ModelBuilder")) {
         control_mc <- model_obj$predict()
-        private$amount_mc <- model_obj$predict(private$ratio_mc[
-          private$cleaned_data$sample_set,
-        ])
+        amount_mc <- model_obj$predict(private$ratio_mc)
       } else {
         stopifnot(c("amount", "uamount") %in% names(model_obj))
 
@@ -107,45 +148,41 @@ SampData <- R6::R6Class(
           mean = model_obj[["amount"]],
           sd = model_obj[["uamount"]]
         )
-        private$amount_mc <- sweep(
-          private$ratio_mc[private$cleaned_data$sample_set, ],
-          2,
-          control_mc,
-          FUN = "*"
-        )
+        amount_mc <- sweep(private$ratio_mc, 2, control_mc, FUN = "*")
       }
 
       # Calculating covariance matrix.
-      sigma <- robustbase::covMcd(t(private$amount_mc))$cov
+      private$amount_mc <- rbind(control_mc, amount_mc)
+      S <- robustbase::covMcd(t(private$amount_mc))$cov
 
       # Finding subsets of cleaned data dictated by the summary columns.
-      var_subsets <- split(
-        seq_len(nrow(private$cleaned_data)),
-        purrr::map(summ_cols, \(var) private$cleaned_data[[var]]),
+      groups <- interaction(
+        private$cleaned_data[summ_cols],
         drop = TRUE,
+        sep = "_",
         lex.order = TRUE
       )
+      M <- rbind(0, cbind(0, 1 * outer(groups, levels(groups), FUN = "==")))
+      M[1, 1] <- 1
+      summ <- .gls_mean(rowMeans(private$amount_mc), S, M)
 
       # Summarizing results.
-      private$amounts <- purrr::map(var_subsets, \(sub) {
-        # Calculating weighted average and the corresponding uncertainty for
-        # each subset.
-        .gls_mean(rowMeans(private$amount_mc[sub, ]), sigma[sub, sub])
-      }) %>%
-        dplyr::bind_rows(.id = "subset") %>%
-        tidyr::separate_wider_delim(subset, ".", names = summ_cols) %>%
-        dplyr::select(
-          tidyselect::all_of(summ_cols),
-          amount = mu,
-          uamount = se
-        ) %>%
-        tibble::add_row(
-          sample_id = as.factor(private$control),
-          amount = mean(control_mc),
-          uamount = robustbase::Qn(control_mc),
-          .before = 1
-        ) %>%
-        dplyr::mutate(uamount_rel = 100 * uamount / amount)
+      private$amounts <- tibble::tibble(
+        grp = c(private$control, levels(groups)),
+        amount = summ$mu,
+        uamount = sqrt(diag(summ$sigma)),
+        uamount_rel = 100 * uamount / amount
+      ) %>%
+        tidyr::separate_wider_delim(
+          grp,
+          "_",
+          names = summ_cols,
+          too_few = "align_start"
+        )
+      private$amount_sigma <- `dimnames<-`(
+        summ$sigma,
+        list(private$amounts$sample_id, private$amounts$sample_id)
+      )
 
       invisible(self)
     },
@@ -160,17 +197,15 @@ SampData <- R6::R6Class(
     #'   FALSE.
     #'
     #' @return The calling object invisibly.
-    plot_data = function(
+    plot = function(
       units = defaults$UNITS,
       interactive = defaults$INTERACTIVE
     ) {
-      if (!inherits(self, "SampData_Embedded")) {
-        super$plot_data()
-      }
+      super$plot()
 
       if (!is.null(private$amounts)) {
         # Getting unnested amounts for violin plots.
-        unnested <- private$amount_mc %>%
+        unnested <- private$amount_mc[-1, ] %>%
           tibble::as_tibble(.name_repair = "unique_quiet") %>%
           dplyr::bind_cols(private$cleaned_data) %>%
           tidyr::pivot_longer(tidyselect::starts_with("..."))
@@ -199,7 +234,7 @@ SampData <- R6::R6Class(
               alpha = 0.6,
               position = "identity"
             ),
-            ggplot2::scale_fill_viridis_d(name = scale_name, na.value = "white")
+            ggplot2::scale_fill_discrete(name = scale_name, na.value = "white")
           )
         } else {
           list(ggplot2::geom_violin(
@@ -229,19 +264,25 @@ SampData <- R6::R6Class(
           ) +
           ggplot2::labs(x = NULL, y = paste0("Amount Fraction (", units, ")")) +
           .rich_theme(interactive)
+
+        private$amt_corr_plot <- .corr_plot(private$amount_sigma)
       }
 
       invisible(self)
     },
 
     #' @description
-    #' Get all private attributes containing MC samples. If all attributes are
+    #' Get all private attributes containing matrices. If all attributes are
     #' not needed at the same time, it can be convenient to select a specific
-    #' one from the function call, i.e. `get_mc()$response_mc`.
+    #' one from the function call, i.e. `get_mats()$response_mc`.
     #'
     #' @return A `list` of attributes.
-    get_mc = function() {
-      rlang::list2(!!!super$get_mc(), amount_mc = private$amount_mc)
+    get_mats = function() {
+      rlang::list2(
+        !!!super$get_mats(),
+        amount_mc = private$amount_mc,
+        amount_sigma = private$amount_sigma
+      )
     },
 
     #' @description
@@ -261,12 +302,20 @@ SampData <- R6::R6Class(
     #'
     #' @return A `list` of attributes.
     get_plots = function() {
-      rlang::list2(!!!super$get_plots(), amount_plot = private$amount_plot)
+      rlang::list2(
+        !!!super$get_plots(),
+        amount_plot = private$amount_plot,
+        amt_corr_plot = private$amt_corr_plot
+      )
     }
   ),
   private = list(
     # `matrix`: Monte Carlo samples for calculated amount fractions.
     amount_mc = NULL,
+
+    # `matrix`: Covariance matrix for amount fraction means from NKP
+    # decomposition.
+    amount_sigma = NULL,
 
     # [tibble::tibble] Calculated amount fractions and their associated
     # uncertainties based on the calibration model.
@@ -274,6 +323,9 @@ SampData <- R6::R6Class(
 
     # [ggplot2::ggplot] Plot of the distributions of the amount fraction MC
     # samples for each sample.
-    amount_plot = NULL
+    amount_plot = NULL,
+
+    # [ggplot2::ggplot]: Plot of average correlation between amount fractions.
+    amt_corr_plot = NULL
   )
 )

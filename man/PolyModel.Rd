@@ -17,7 +17,7 @@ its public and private attributes and methods.
   \itemize{
     \item \href{#method-PolyModel-print}{\code{PolyModel$print()}}
     \item \href{#method-PolyModel-plot_model}{\code{PolyModel$plot_model()}}
-    \item \href{#method-PolyModel-get_mc}{\code{PolyModel$get_mc()}}
+    \item \href{#method-PolyModel-get_mats}{\code{PolyModel$get_mats()}}
     \item \href{#method-PolyModel-get_data}{\code{PolyModel$get_data()}}
     \item \href{#method-PolyModel-get_plots}{\code{PolyModel$get_plots()}}
     \item \href{#method-PolyModel-clone}{\code{PolyModel$clone()}}
@@ -73,15 +73,15 @@ FALSE.}
 }
 
 \if{html}{\out{<hr>}}
-\if{html}{\out{<a id="method-PolyModel-get_mc"></a>}}
-\if{latex}{\out{\hypertarget{method-PolyModel-get_mc}{}}}
-\subsection{\code{PolyModel$get_mc()}}{
+\if{html}{\out{<a id="method-PolyModel-get_mats"></a>}}
+\if{latex}{\out{\hypertarget{method-PolyModel-get_mats}{}}}
+\subsection{\code{PolyModel$get_mats()}}{
   Get all private attributes containing MC samples. If all attributes are
 not needed at the same time, it can be convenient to select a specific
-one from the function call, i.e. \code{get_mc()$r_mc}.
+one from the function call, i.e. \code{get_mats()$r_mc}.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
-    \preformatted{PolyModel$get_mc()}
+    \preformatted{PolyModel$get_mats()}
     \if{html}{\out{</div>}}
   }
   \subsection{Returns}{

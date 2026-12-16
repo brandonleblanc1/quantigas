@@ -21,14 +21,11 @@ PolyModel <- R6::R6Class(
       cat(
         "<PolyModel>\n",
         "  Private Attributes:\n",
-        "    ratio mc samples: matrix [",
-        paste0(dim(private$r_mc), collapse = " x "),
+        "    parameter mc samples: matrix [",
+        paste0(dim(private$p_mc), collapse = " x "),
         "]\n",
-        "    amount mc samples: matrix [",
-        paste0(dim(private$c_mc), collapse = " x "),
-        "]\n",
-        "    coefficient mc samples: matrix [",
-        paste0(dim(private$beta_mc), collapse = " x "),
+        "    parameter covariance: matrix [",
+        paste0(dim(private$p_sigma), collapse = " x "),
         "]\n",
         "    simulation summary: tbl_df [",
         paste0(dim(private$sim_summ), collapse = " x "),
@@ -42,7 +39,7 @@ PolyModel <- R6::R6Class(
         "    amount mc residuals plot: ",
         ifelse(is.null(private$c_mc_plot), "NULL\n", "ggplot\n"),
         "    parameter correlation plot: ",
-        ifelse(is.null(private$param_corr_plot), "NULL\n", "ggplot\n"),
+        ifelse(is.null(private$p_corr_plot), "NULL\n", "ggplot\n"),
         "    analysis function plot: ",
         ifelse(is.null(private$model_plot), "NULL\n", "ggplot\n"),
         sep = ""
@@ -102,13 +99,20 @@ PolyModel <- R6::R6Class(
         stringr::str_flatten(" ")
 
       # Generating text elements to display on plot.
-      plot_text <- if (
-        inherits(self, c("PolyModel_Correlated", "PolyModel_Replicates"))
-      ) {
+      plot_text <- if (inherits(self, "PolyModel_CH")) {
         c(
           model_form,
-          paste("<i>R</i><sup>2</sup> =", signif(model_info$adj_r_sq)),
-          paste("τ =", signif(model_info$tau))
+          paste("<i>R</i><sup>2</sup> =", signif(model_info$r_sq)),
+          paste("τ =", signif(model_info$tau)),
+          if (!is.null(private$chisq_red)) {
+            c(
+              paste(
+                "<i>Χ</i><sup>2</sup><sub>red</sub> =",
+                signif(private$chisq_red, 3)
+              ),
+              paste("p =", signif(private$chisq_p, 2))
+            )
+          }
         ) %>%
           stringr::str_flatten("<br>")
       }
@@ -180,11 +184,11 @@ PolyModel <- R6::R6Class(
     #' @description
     #' Get all private attributes containing MC samples. If all attributes are
     #' not needed at the same time, it can be convenient to select a specific
-    #' one from the function call, i.e. `get_mc()$r_mc`.
+    #' one from the function call, i.e. `get_mats()$r_mc`.
     #'
     #' @return A `list` of attributes.
-    get_mc = function() {
-      list(r_mc = private$r_mc, c_mc = private$c_mc, beta_mc = private$beta_mc)
+    get_mats = function() {
+      list(p_mc = private$p_mc, p_sigma = private$p_sigma)
     },
 
     #' @description
@@ -209,20 +213,17 @@ PolyModel <- R6::R6Class(
         c_resid_plot = private$c_resid_plot,
         r_mc_plot = private$r_mc_plot,
         c_mc_plot = private$c_mc_plot,
-        param_corr_plot = private$param_corr_plot,
+        p_corr_plot = private$p_corr_plot,
         model_plot = private$model_plot
       )
     }
   ),
   private = list(
-    # `matrix`: Monte Carlo samples for the replicate ratios.
-    r_mc = NULL,
+    # `matrix`: Monte Carlo samples for the optimized model parameters.
+    p_mc = NULL,
 
-    # `matrix`: Monte Carlo samples for the amount fractions.
-    c_mc = NULL,
-
-    # `matrix`: Monte Carlo samples for the optimized model coefficients.
-    beta_mc = NULL,
+    # `matrix`: Covariance matrix of parameters.
+    p_sigma = NULL,
 
     # [tibble::tibble]: Summary of residuals from the uncertainty simulation
     # for both ratios and amount fractions.
@@ -245,7 +246,7 @@ PolyModel <- R6::R6Class(
     c_mc_plot = NULL,
 
     # [ggplot2::ggplot]: Plot of the correlation between parameters.
-    param_corr_plot = NULL,
+    p_corr_plot = NULL,
 
     # [ggplot2::ggplot]: Plot of the selected model's analysis function.
     model_plot = NULL,
@@ -331,7 +332,7 @@ PolyModel <- R6::R6Class(
 
     # This function generates a plot of the selected model's MC sample
     # residuals for either the ratios or the amount fractions.
-    plot_mc_resid = function(plot_var = c("r", "c"), mc_data) {
+    plot_mc_resid = function(plot_var = c("r", "c"), mc_data = NULL) {
       plot_var <- match.arg(plot_var)
 
       tlabel <- switch(
@@ -344,12 +345,23 @@ PolyModel <- R6::R6Class(
       uresid <- paste0(plot_var, "_uresid")
 
       # Getting unnested residuals for violin plots.
-      unnested <- mc_data %>%
-        tibble::as_tibble(
-          .name_repair = "unique_quiet",
-          rownames = "sample_id"
-        ) %>%
-        tidyr::pivot_longer(tidyselect::starts_with("..."))
+      violin_layer <- if (is.null(mc_data)) {
+        NULL
+      } else {
+        mc_data %>%
+          `dimnames<-`(list(levels(private$cal_data$sample_id), NULL)) %>%
+          tibble::as_tibble(
+            .name_repair = "unique_quiet",
+            rownames = "sample_id"
+          ) %>%
+          tidyr::pivot_longer(tidyselect::starts_with("...")) %>%
+          ggplot2::geom_violin(
+            mapping = ggplot2::aes(y = value),
+            quantile.linetype = 3,
+            quantile.color = "grey",
+            alpha = 0.8
+          )
+      }
 
       ggplot2::ggplot(
         mapping = ggplot2::aes(x = forcats::as_factor(sample_id))
@@ -360,13 +372,7 @@ PolyModel <- R6::R6Class(
           color = "red",
           alpha = 0.5
         ) +
-        ggplot2::geom_violin(
-          ggplot2::aes(y = value),
-          data = unnested,
-          quantile.linetype = 3,
-          quantile.color = "grey",
-          alpha = 0.8
-        ) +
+        violin_layer +
         ggplot2::geom_pointrange(
           ggplot2::aes(
             y = .data[[resid]],

@@ -17,8 +17,8 @@ private attributes and methods.
   \itemize{
     \item \href{#method-SampData_PGVP-initialize}{\code{SampData_PGVP$new()}}
     \item \href{#method-SampData_PGVP-print}{\code{SampData_PGVP$print()}}
-    \item \href{#method-SampData_PGVP-calc_amounts}{\code{SampData_PGVP$calc_amounts()}}
-    \item \href{#method-SampData_PGVP-plot_data}{\code{SampData_PGVP$plot_data()}}
+    \item \href{#method-SampData_PGVP-calculate}{\code{SampData_PGVP$calculate()}}
+    \item \href{#method-SampData_PGVP-plot}{\code{SampData_PGVP$plot()}}
     \item \href{#method-SampData_PGVP-get_data}{\code{SampData_PGVP$get_data()}}
     \item \href{#method-SampData_PGVP-get_plots}{\code{SampData_PGVP$get_plots()}}
     \item \href{#method-SampData_PGVP-clone}{\code{SampData_PGVP$clone()}}
@@ -26,11 +26,11 @@ private attributes and methods.
 }
 \if{html}{\out{<details open><summary>Inherited methods</summary>
 <ul>
-  <li><span class="pkg-link" data-pkg="quantigas" data-topic="COGASData" data-id="clean_data"><a href='../../quantigas/html/COGASData.html#method-COGASData-clean_data'><code>COGASData$clean_data()</code></a></span></li>
   <li><span class="pkg-link" data-pkg="quantigas" data-topic="COGASData" data-id="get_info"><a href='../../quantigas/html/COGASData.html#method-COGASData-get_info'><code>COGASData$get_info()</code></a></span></li>
   <li><span class="pkg-link" data-pkg="quantigas" data-topic="COGASData" data-id="save_object"><a href='../../quantigas/html/COGASData.html#method-COGASData-save_object'><code>COGASData$save_object()</code></a></span></li>
-  <li><span class="pkg-link" data-pkg="quantigas" data-topic="COGASData" data-id="summarize_data"><a href='../../quantigas/html/COGASData.html#method-COGASData-summarize_data'><code>COGASData$summarize_data()</code></a></span></li>
-  <li><span class="pkg-link" data-pkg="quantigas" data-topic="SampData" data-id="get_mc"><a href='../../quantigas/html/SampData.html#method-SampData-get_mc'><code>SampData$get_mc()</code></a></span></li>
+  <li><span class="pkg-link" data-pkg="quantigas" data-topic="COGASData" data-id="summarize"><a href='../../quantigas/html/COGASData.html#method-COGASData-summarize'><code>COGASData$summarize()</code></a></span></li>
+  <li><span class="pkg-link" data-pkg="quantigas" data-topic="SampData" data-id="clean"><a href='../../quantigas/html/SampData.html#method-SampData-clean'><code>SampData$clean()</code></a></span></li>
+  <li><span class="pkg-link" data-pkg="quantigas" data-topic="SampData" data-id="get_mats"><a href='../../quantigas/html/SampData.html#method-SampData-get_mats'><code>SampData$get_mats()</code></a></span></li>
 </ul>
 </details>}}
 \if{html}{\out{<hr>}}
@@ -55,8 +55,7 @@ following columns:
 \item pgvp_id (\code{character}): PGVP id for producer,
 \item sample_id (\code{character}): sample ids,
 \item vendor_amount (\code{numeric}): vendor amount fractions,
-\item vendor_u (\code{numeric}): expanded uncertainties associated with the
-amount fractions.
+\item vendor_u (\code{numeric}): expanded uncertainties.
 }}
     }
     \if{html}{\out{</div>}}
@@ -82,17 +81,17 @@ amount fractions.
 }
 
 \if{html}{\out{<hr>}}
-\if{html}{\out{<a id="method-SampData_PGVP-calc_amounts"></a>}}
-\if{latex}{\out{\hypertarget{method-SampData_PGVP-calc_amounts}{}}}
-\subsection{\code{SampData_PGVP$calc_amounts()}}{
+\if{html}{\out{<a id="method-SampData_PGVP-calculate"></a>}}
+\if{latex}{\out{\hypertarget{method-SampData_PGVP-calculate}{}}}
+\subsection{\code{SampData_PGVP$calculate()}}{
   Calculate amount fractions and uncertainties for unknown samples, and
 additionally calculate percent differences of the vendor results to the
 calculated NIST results. The parameters needed in the call to
-\href{SampData#method-SampData-calc_amounts}{\code{SampData$calc_amounts()}}
+\href{#method-SampData-calculate}{\code{SampData$calculate()}}
 must be passed through \code{...}.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
-    \preformatted{SampData_PGVP$calc_amounts(...)}
+    \preformatted{SampData_PGVP$calculate(...)}
     \if{html}{\out{</div>}}
   }
   \subsection{Arguments}{
@@ -108,16 +107,13 @@ must be passed through \code{...}.
 }
 
 \if{html}{\out{<hr>}}
-\if{html}{\out{<a id="method-SampData_PGVP-plot_data"></a>}}
-\if{latex}{\out{\hypertarget{method-SampData_PGVP-plot_data}{}}}
-\subsection{\code{SampData_PGVP$plot_data()}}{
+\if{html}{\out{<a id="method-SampData_PGVP-plot"></a>}}
+\if{latex}{\out{\hypertarget{method-SampData_PGVP-plot}{}}}
+\subsection{\code{SampData_PGVP$plot()}}{
   Generate useful diagnostic plots for the current analysis.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
-    \preformatted{SampData_PGVP$plot_data(
-  units = defaults$UNITS,
-  interactive = defaults$INTERACTIVE
-)}
+    \preformatted{SampData_PGVP$plot(units = defaults$UNITS, interactive = defaults$INTERACTIVE)}
     \if{html}{\out{</div>}}
   }
   \subsection{Arguments}{

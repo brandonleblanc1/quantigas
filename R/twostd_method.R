@@ -12,46 +12,38 @@
 #' @return A [tibble::tibble] of results for the control sample.
 #'
 #' @export
-twostd_method <- function(cal_obj, filt_samples = "") {
-  stopifnot(
-    inherits(cal_obj, "CalData"),
-    length(setdiff(cal_obj$get_data()$cert_data$sample_id, filt_samples)) == 2
-  )
+twostd_method <- function(cal_obj, filt_samples = defaults$FILT_SAMPLES) {
+  stopifnot(inherits(cal_obj, "CalData"))
 
-  data <- cal_obj$get_data()
+  cert_data <- cal_obj$get_data()$cert_data
+  cal_mats <- cal_obj$get_mats()
+
+  stopifnot(length(setdiff(cert_data$sample_id, filt_samples)) == 2)
 
   # Combining certification data with cleaned data.
-  cal_data <- data$cleaned_data %>%
-    dplyr::right_join(data$cert_data, by = "sample_id") %>%
+  cal_data <- cert_data %>%
     dplyr::filter_out(sample_id %in% filt_samples) %>%
-    dplyr::select(
-      sample_id,
-      sample_set,
-      r = ratio,
-      ur = uratio,
-      c = c_cert,
-      uc = uc_cert
-    ) %>%
-    dplyr::arrange(c, sample_set) %>%
-    dplyr::mutate(
-      dplyr::across(tidyselect::where(is.factor), forcats::fct_drop),
-      sample_id = forcats::fct_reorder(sample_id, c)
-    )
+    dplyr::mutate(sample_id = forcats::fct_drop(sample_id))
 
-  ratio_mc <- cal_obj$get_mc()$ratio_mc[cal_data$sample_set, ]
-  amount_mc <- stats::rnorm(
-    2 * ncol(ratio_mc),
-    mean = cal_data$c[!duplicated(cal_data$sample_id)],
-    sd = cal_data$uc[!duplicated(cal_data$sample_id)]
-  ) %>%
-    matrix(nrow = 2)
+  r_subs <- purrr::map(cal_data$sample_id, \(samp) {
+    which(rownames(cal_mats$ratio_mc) == samp)
+  }) %>%
+    purrr::list_c()
+  c_subs <- rownames(cal_mats$amount_sigma) %notin% filt_samples
+
+  ratio_mc <- cal_mats$ratio_mc[r_subs, ]
+  amount_mc <- mvtnorm::rmvnorm(
+    ncol(ratio_mc),
+    mean = cal_data$c_cert,
+    sigma = cal_mats$amount_sigma[c_subs, c_subs]
+  )
 
   # Extracting portions of MC samples for each standard.
   ratio_splits <- split.data.frame(ratio_mc, rownames(ratio_mc))
   r1 <- t(ratio_splits[[1]])
   r2 <- t(ratio_splits[[2]])
-  c1 <- amount_mc[1, ]
-  c2 <- amount_mc[2, ]
+  c1 <- amount_mc[, 1]
+  c2 <- amount_mc[, 2]
 
   # Linear interpolation formula for predicting a value of 1. Note that R
   # performs vector operations on matrices in column-major order, which is why
@@ -61,12 +53,11 @@ twostd_method <- function(cal_obj, filt_samples = "") {
   pred_sigma <- robustbase::covMcd(pred_mc)$cov
 
   # Summarizing results.
-  .gls_mean(colMeans(pred_mc), pred_sigma) %>%
-    dplyr::mutate(
-      sample_id = cal_obj$get_info()$control,
-      amount = mu,
-      uamount = se,
-      uamount_rel = 100 * uamount / amount,
-      .keep = "none"
-    )
+  summ <- .gls_mean(colMeans(pred_mc), pred_sigma, rep(1, nrow(pred_sigma)))
+  tibble::tibble(
+    sample_id = cal_obj$get_info()$control,
+    amount = summ$mu,
+    uamount = sqrt(diag(summ$sigma)),
+    uamount_rel = 100 * uamount / amount
+  )
 }

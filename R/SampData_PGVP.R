@@ -23,8 +23,7 @@ SampData_PGVP <- R6::R6Class(
     #'   * pgvp_id (`character`): PGVP id for producer,
     #'   * sample_id (`character`): sample ids,
     #'   * vendor_amount (`numeric`): vendor amount fractions,
-    #'   * vendor_u (`numeric`): expanded uncertainties associated with the
-    #'   amount fractions.
+    #'   * vendor_u (`numeric`): expanded uncertainties.
     #'
     #' @return A new `SampData_PGVP` object.
     initialize = function(params) {
@@ -89,18 +88,18 @@ SampData_PGVP <- R6::R6Class(
     #' Calculate amount fractions and uncertainties for unknown samples, and
     #' additionally calculate percent differences of the vendor results to the
     #' calculated NIST results. The parameters needed in the call to
-    #' [`SampData$calc_amounts()`](SampData#method-SampData-calc_amounts)
+    #' [`SampData$calculate()`](#method-SampData-calculate)
     #' must be passed through `...`.
     #'
     #' @param ... Additional named arguments.
     #'
     #' @return The calling object invisibly.
-    calc_amounts = function(...) {
-      super$calc_amounts(...)
+    calculate = function(...) {
+      super$calculate(...)
 
       private$vendor_results <- private$amounts %>%
         dplyr::select(!uamount_rel) %>%
-        dplyr::right_join(private$vendor_data, ., by = "sample_id") %>%
+        dplyr::right_join(x = private$vendor_data, by = "sample_id") %>%
         dplyr::relocate(day_set, .after = sample_id) %>%
         dplyr::mutate(
           uamount = 2 * uamount,
@@ -125,12 +124,12 @@ SampData_PGVP <- R6::R6Class(
     #'   FALSE.
     #'
     #' @return The calling object invisibly.
-    plot_data = function(
+    plot = function(
       units = defaults$UNITS,
       interactive = defaults$INTERACTIVE
     ) {
       if (!is.null(private$vendor_results)) {
-        super$plot_data(units, interactive)
+        super$plot(units, interactive)
 
         # Plotting percent differences between the vendor assigned value and the
         # NIST calculated value by sample id.

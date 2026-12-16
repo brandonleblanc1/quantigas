@@ -1,15 +1,18 @@
 Package: quantigas
 Title: Quantitative Analysis of Gas Measurement Data
-Version: 1.0.16
+Version: 1.0.17
 Authors@R: 
-    person("Brandon", "LeBlanc", , "brandonleblanc733@yahoo.com", role = c("aut", "cre"), comment = c(ORCID = "0000-0001-5712-7318"))
+    person("Brandon", "LeBlanc", , "brandon.leblanc@nist.gov", role = c("aut", "cre"), comment = c(ORCID = "0000-0001-5712-7318"))
 Description: Tools for the quantitative analysis of laboratory gas data by the Gas Sensing Metrology Group at the National Institute of Standards and Technology.
+URL: https://github.com/brandonleblanc1/quantigas/
+BugReports: https://github.com/brandonleblanc1/quantigas/issues
 License: GPL (>= 3)
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Config/roxygen2/version: 8.1.1
 Imports: 
     R6,
+    vctrs,
     rlang,
     magrittr,
     tibble,

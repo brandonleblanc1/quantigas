@@ -1,25 +1,34 @@
-.gls_mean <- function(x, sigma) {
-  ones <- rep(1, length(x))
-  sigma_inv <- MASS::ginv(sigma)
-  denom <- as.numeric(t(ones) %*% sigma_inv %*% ones)
-  w <- sigma_inv %*% ones / denom
+.gls_mean <- function(x, sigma, design) {
+  U <- chol(sigma)
+  y <- backsolve(U, design, transpose = TRUE)
+  z <- backsolve(U, x, transpose = TRUE)
+  S <- chol2inv(chol(crossprod(y)))
 
-  tibble::tibble_row(mu = as.numeric(t(w) %*% x), se = sqrt(1 / denom))
+  list(mu = as.numeric(S %*% crossprod(y, z)), sigma = S)
+}
+
+.chisq <- function(r, sigma, df) {
+  eig <- eigen(sigma, symmetric = TRUE)
+  y <- crossprod(eig$vectors[, 1:df, drop = FALSE], r)
+  chisq <- sum(y^2 / eig$values[1:df])
+  list(
+    red_chisq = chisq / df,
+    p_val = stats::pchisq(chisq, df, lower.tail = FALSE)
+  )
 }
 
 .nkp_decomp <- function(sigma, m, n) {
+  A_names <- purrr::map(dimnames(sigma), unique)
+  B_names <- purrr::map_chr(seq_len(n), \(num) paste0("Repl", num))
+
   # Filtering sigma in the case of unequal sample sizes.
   if (!all(dim(sigma) == rep(m * n, 2))) {
-    subsets <- split(seq_len(nrow(sigma)), rownames(sigma))
-    remove <- purrr::map(subsets, \(sub) {
-      setdiff(sub, sub[1:n])
+    subsets <- purrr::map(A_names[[1]], \(samp) {
+      which(rownames(sigma) == samp)[1:n]
     }) %>%
       purrr::list_c()
-    sigma <- sigma[-remove, -remove]
+    sigma <- sigma[subsets, subsets]
   }
-
-  A_names <- purrr::map(dimnames(sigma), unique)
-  B_names <- purrr::map_chr(seq_len(n), \(num) paste0("Rep", num))
 
   # Reshaping `sigma` to match expected dimensions of the Kronecker Product and
   # permuting the dimensions for SVD.

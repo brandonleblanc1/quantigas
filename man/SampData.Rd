@@ -17,9 +17,10 @@ and private attributes and methods.
   \itemize{
     \item \href{#method-SampData-initialize}{\code{SampData$new()}}
     \item \href{#method-SampData-print}{\code{SampData$print()}}
-    \item \href{#method-SampData-calc_amounts}{\code{SampData$calc_amounts()}}
-    \item \href{#method-SampData-plot_data}{\code{SampData$plot_data()}}
-    \item \href{#method-SampData-get_mc}{\code{SampData$get_mc()}}
+    \item \href{#method-SampData-clean}{\code{SampData$clean()}}
+    \item \href{#method-SampData-calculate}{\code{SampData$calculate()}}
+    \item \href{#method-SampData-plot}{\code{SampData$plot()}}
+    \item \href{#method-SampData-get_mats}{\code{SampData$get_mats()}}
     \item \href{#method-SampData-get_data}{\code{SampData$get_data()}}
     \item \href{#method-SampData-get_plots}{\code{SampData$get_plots()}}
     \item \href{#method-SampData-clone}{\code{SampData$clone()}}
@@ -27,10 +28,9 @@ and private attributes and methods.
 }
 \if{html}{\out{<details open><summary>Inherited methods</summary>
 <ul>
-  <li><span class="pkg-link" data-pkg="quantigas" data-topic="COGASData" data-id="clean_data"><a href='../../quantigas/html/COGASData.html#method-COGASData-clean_data'><code>COGASData$clean_data()</code></a></span></li>
   <li><span class="pkg-link" data-pkg="quantigas" data-topic="COGASData" data-id="get_info"><a href='../../quantigas/html/COGASData.html#method-COGASData-get_info'><code>COGASData$get_info()</code></a></span></li>
   <li><span class="pkg-link" data-pkg="quantigas" data-topic="COGASData" data-id="save_object"><a href='../../quantigas/html/COGASData.html#method-COGASData-save_object'><code>COGASData$save_object()</code></a></span></li>
-  <li><span class="pkg-link" data-pkg="quantigas" data-topic="COGASData" data-id="summarize_data"><a href='../../quantigas/html/COGASData.html#method-COGASData-summarize_data'><code>COGASData$summarize_data()</code></a></span></li>
+  <li><span class="pkg-link" data-pkg="quantigas" data-topic="COGASData" data-id="summarize"><a href='../../quantigas/html/COGASData.html#method-COGASData-summarize'><code>COGASData$summarize()</code></a></span></li>
 </ul>
 </details>}}
 \if{html}{\out{<hr>}}
@@ -74,9 +74,36 @@ to pull information from.}
 }
 
 \if{html}{\out{<hr>}}
-\if{html}{\out{<a id="method-SampData-calc_amounts"></a>}}
-\if{latex}{\out{\hypertarget{method-SampData-calc_amounts}{}}}
-\subsection{\code{SampData$calc_amounts()}}{
+\if{html}{\out{<a id="method-SampData-clean"></a>}}
+\if{latex}{\out{\hypertarget{method-SampData-clean}{}}}
+\subsection{\code{SampData$clean()}}{
+  Read in and clean the data from the current analysis. Explicitly
+reimplemented here to override the default \link{COGASData} method and
+pull the data from a \link{CalData} object when the sample(s) of interest
+is(are) analyzed concurrently with the calibration data. In this case,
+a parameter named \code{filt_samples} must be passed to indicate which ones
+to pull from the calibration data.
+  \subsection{Usage}{
+    \if{html}{\out{<div class="r">}}
+    \preformatted{SampData$clean(...)}
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Arguments}{
+    \if{html}{\out{<div class="arguments">}}
+    \describe{
+      \item{\code{...}}{Additional named arguments.}
+    }
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Returns}{
+    The calling object invisibly.
+  }
+}
+
+\if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-SampData-calculate"></a>}}
+\if{latex}{\out{\hypertarget{method-SampData-calculate}{}}}
+\subsection{\code{SampData$calculate()}}{
   Calculate amount fractions and uncertainties for unknown samples based
 on either a calibration model for multi-point calibration or through a
 one-to-one comparison with the control sample for single-point
@@ -84,7 +111,7 @@ calibration. The final amount fractions are estimated from the ratio MC
 samples that were used in the ratio uncertainty calculation.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
-    \preformatted{SampData$calc_amounts(model_obj, summ_cols = defaults$SUMM_COLS)}
+    \preformatted{SampData$calculate(model_obj, summ_cols = defaults$SUMM_COLS)}
     \if{html}{\out{</div>}}
   }
   \subsection{Arguments}{
@@ -109,13 +136,13 @@ Variables to group by when performing calculation. Defaults to
 }
 
 \if{html}{\out{<hr>}}
-\if{html}{\out{<a id="method-SampData-plot_data"></a>}}
-\if{latex}{\out{\hypertarget{method-SampData-plot_data}{}}}
-\subsection{\code{SampData$plot_data()}}{
+\if{html}{\out{<a id="method-SampData-plot"></a>}}
+\if{latex}{\out{\hypertarget{method-SampData-plot}{}}}
+\subsection{\code{SampData$plot()}}{
   Generate useful diagnostic plots for the current analysis.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
-    \preformatted{SampData$plot_data(units = defaults$UNITS, interactive = defaults$INTERACTIVE)}
+    \preformatted{SampData$plot(units = defaults$UNITS, interactive = defaults$INTERACTIVE)}
     \if{html}{\out{</div>}}
   }
   \subsection{Arguments}{
@@ -135,15 +162,15 @@ FALSE.}
 }
 
 \if{html}{\out{<hr>}}
-\if{html}{\out{<a id="method-SampData-get_mc"></a>}}
-\if{latex}{\out{\hypertarget{method-SampData-get_mc}{}}}
-\subsection{\code{SampData$get_mc()}}{
-  Get all private attributes containing MC samples. If all attributes are
+\if{html}{\out{<a id="method-SampData-get_mats"></a>}}
+\if{latex}{\out{\hypertarget{method-SampData-get_mats}{}}}
+\subsection{\code{SampData$get_mats()}}{
+  Get all private attributes containing matrices. If all attributes are
 not needed at the same time, it can be convenient to select a specific
-one from the function call, i.e. \code{get_mc()$response_mc}.
+one from the function call, i.e. \code{get_mats()$response_mc}.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
-    \preformatted{SampData$get_mc()}
+    \preformatted{SampData$get_mats()}
     \if{html}{\out{</div>}}
   }
   \subsection{Returns}{

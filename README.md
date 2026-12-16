@@ -15,5 +15,5 @@ This repo provides an R package for analyzing laboratory gas data.
 ## Feedback and Discussions
 
 Any feedback is greatly appreciated. Feel free to drop ideas or issues on the
-[Discussions](https://github.com/brandonleblanc1/gsmg-coa-template/discussions)
+[Discussions](https://github.com/brandonleblanc1/quantigas/discussions)
 tab or through email.

@@ -6,7 +6,22 @@
 #'
 #' @export
 publication_theme <- function() {
+  viridis_gold <- c(
+    "#440154",
+    "#46327E",
+    "#365C8D",
+    "#277F8E",
+    "#1FA187",
+    "#5EAC59",
+    "#9DB72B",
+    "#D9C200"
+  )
+
   ggplot2::theme(
+    palette.color.continuous = viridis_gold,
+    palette.fill.continuous = viridis_gold,
+    palette.color.discrete = grDevices::colorRampPalette(viridis_gold),
+    palette.fill.discrete = grDevices::colorRampPalette(viridis_gold),
     plot.title = ggtext::element_markdown(
       face = "bold",
       size = ggplot2::rel(1.2),
@@ -62,11 +77,14 @@ publication_theme <- function() {
 }
 
 .corr_plot <- function(sigma) {
-  corr <- cov2cor(sigma)
+  corr <- stats::cov2cor(sigma)
   corr[!lower.tri(corr, diag = TRUE)] <- 0
 
   corr %>%
     tibble::as_tibble(.name_repair = "unique_quiet", rownames = "var_x") %>%
+    dplyr::mutate(
+      var_x = vctrs::vec_as_names(var_x, repair = "unique_quiet")
+    ) %>%
     tidyr::pivot_longer(!var_x, names_to = "var_y", values_to = "r") %>%
     dplyr::mutate(dplyr::across(
       tidyselect::starts_with("var"),
@@ -85,9 +103,9 @@ publication_theme <- function() {
       size = 3
     ) +
     ggplot2::scale_fill_gradient2(
-      low = "#1f6ca3",
+      low = "#195b89",
       mid = "white",
-      high = "#a6554f",
+      high = "#934944",
       midpoint = 0,
       limits = c(-1, 1)
     ) +

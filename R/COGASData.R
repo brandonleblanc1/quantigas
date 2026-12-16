@@ -12,7 +12,7 @@ COGASData <- R6::R6Class(
   public = list(
     #' @description
     #' Create a new `COGASData` object. Automatically calls
-    #' [`clean_data()`](#method-clean_data).
+    #' [`COGASData$clean()`](#method-COGASData-clean).
     #'
     #' @param params (`list`)
     #'   Parameters pertaining to the current analysis. Must contain the
@@ -60,9 +60,7 @@ COGASData <- R6::R6Class(
         defaults$UCF
       }
 
-      rlang::inject(self$clean_data(
-        !!!params[names(params) %notin% names(private)]
-      ))
+      rlang::inject(self$clean(!!!params[names(params) %notin% names(private)]))
     },
 
     #' @description
@@ -109,14 +107,8 @@ COGASData <- R6::R6Class(
         "    ratio mc samples: matrix [",
         paste0(dim(private$ratio_mc), collapse = " x "),
         "]\n",
-        "    response covariance: matrix [",
-        paste0(dim(private$response_sigma), collapse = " x "),
-        "]\n",
         "    ratio covariance: matrix [",
         paste0(dim(private$ratio_sigma), collapse = " x "),
-        "]\n",
-        "    ratio means covariance: matrix [",
-        paste0(dim(private$mean_ratio_sigma), collapse = " x "),
         "]\n",
         "    raw data: tbl_df [",
         paste0(dim(private$raw_data), collapse = " x "),
@@ -158,7 +150,7 @@ COGASData <- R6::R6Class(
     #' @param ... Additional named arguments to pass to helper functions.
     #'
     #' @return The calling object invisibly.
-    clean_data = function(...) {
+    clean = function(...) {
       private$raw_data <- private$read_data(...) %>%
         private$method_summ(...) %>%
         private$instrument_calc() %>%
@@ -172,7 +164,7 @@ COGASData <- R6::R6Class(
       # out, but these entries are initially necessary to ensure metadata is
       # correct.
       private$cleaned_data <- private$raw_data %>%
-        dplyr::select(!tidyselect::ends_with("control")) %>%
+        dplyr::select(!tidyselect::matches("(response|control)$")) %>%
         dplyr::filter_out(dplyr::when_any(
           sample_id %in%
             c(
@@ -187,16 +179,11 @@ COGASData <- R6::R6Class(
           tidyselect::where(is.factor),
           forcats::fct_drop
         )) %>%
-        dplyr::relocate(tidyselect::ends_with("ratio"), .after = day_set) %>%
         dplyr::arrange(sample_id, sample_set)
 
       # Calculating robust covariance estimates for cleaned data.
-      private$response_sigma <- robustbase::covMcd(t(private$response_mc[
-        private$cleaned_data$sample_set,
-      ]))$cov
-      private$ratio_sigma <- robustbase::covMcd(t(private$ratio_mc[
-        private$cleaned_data$sample_set,
-      ]))$cov
+      private$ratio_mc <- private$ratio_mc[private$cleaned_data$sample_set, ]
+      private$ratio_sigma <- robustbase::covMcd(t(private$ratio_mc))$cov
 
       invisible(self)
     },
@@ -210,57 +197,48 @@ COGASData <- R6::R6Class(
     #'   "sample_id".
     #'
     #' @return The calling object invisibly.
-    summarize_data = function(summ_cols = defaults$SUMM_COLS) {
-      # Gathering covariance matrices and centering MC samples based on cleaned
-      # data subset.
-      sigma <- list(
-        response = private$response_sigma,
-        ratio = private$ratio_sigma
-      )
-      centered <- purrr::imap(
-        list(response = private$response_mc, ratio = private$ratio_mc),
-        \(mat, name) {
-          sweep(
-            mat[private$cleaned_data$sample_set, ],
-            1,
-            private$cleaned_data[[name]]
-          )
-        }
-      )
-
+    summarize = function(summ_cols = defaults$SUMM_COLS) {
       # Finding subsets of cleaned data dictated by the summary columns.
-      var_subsets <- split(
-        seq_len(nrow(private$cleaned_data)),
-        purrr::map(summ_cols, \(var) private$cleaned_data[[var]]),
+      groups <- interaction(
+        private$cleaned_data[summ_cols],
         drop = TRUE,
+        sep = "_",
         lex.order = TRUE
       )
 
-      private$summ_stats <- purrr::map(var_subsets, \(sub) {
-        # Calculating weighted average and the corresponding uncertainty for
-        # each subset.
-        summary <- purrr::imap(sigma, \(mat, name) {
-          .gls_mean(private$cleaned_data[[name]][sub], mat[sub, sub])
-        })
+      # Calculating weighted average and the corresponding uncertainty for
+      # each subset.
+      summ <- .gls_mean(
+        private$cleaned_data$ratio,
+        private$ratio_sigma,
+        1 * outer(groups, levels(groups), FUN = "==")
+      )
 
-        tibble::tibble(
-          avg_response = summary$response$mu,
-          response_se = summary$response$se,
-          response_rse = 100 * response_se / avg_response,
-          sd_w = robustbase::Qn(centered$response[sub, ]),
-          sd_t = sqrt(sum(sigma$response[sub, sub])),
-          sd_b = sqrt(sd_t^2 - sd_w^2),
-          avg_ratio = summary$ratio$mu,
-          ratio_se = summary$ratio$se,
-          ratio_rse = 100 * ratio_se / avg_ratio,
-          u_w = robustbase::Qn(centered$ratio[sub, ]),
-          u_t = sqrt(sum(sigma$ratio[sub, sub])),
-          u_b = sqrt(u_t^2 - u_w^2),
-          n_repl = length(sub)
+      private$summ_stats <- split(seq_along(groups), groups) %>%
+        purrr::map(\(grp) {
+          sigma_sub <- private$ratio_sigma[grp, grp]
+
+          tibble::tibble(
+            s_t = sum(sigma_sub),
+            tr = sum(diag(sigma_sub)),
+            n = length(grp)
+          )
+        }) %>%
+        purrr::list_rbind(names_to = "subset") %>%
+        tidyr::separate_wider_delim(subset, "_", names = summ_cols) %>%
+        dplyr::mutate(
+          dplyr::across(tidyselect::all_of(summ_cols), \(col) {
+            factor(col, levels = levels(private$cleaned_data$col))
+          }),
+          avg_ratio = summ$mu,
+          ratio_se = sqrt(diag(summ$sigma)),
+          se_rel = 100 * ratio_se / avg_ratio,
+          u_t = sqrt(tr / n),
+          u_b = sqrt((s_t - tr) / (n * (n - 1))),
+          u_w = sqrt(u_t^2 - u_b^2),
+          n_repl = n,
+          .keep = "none"
         )
-      }) %>%
-        dplyr::bind_rows(.id = "subset") %>%
-        tidyr::separate_wider_delim(subset, ".", names = summ_cols)
 
       invisible(self)
     },
@@ -269,9 +247,9 @@ COGASData <- R6::R6Class(
     #' Generate useful diagnostic plots for the current analysis.
     #'
     #' @return The calling object invisibly.
-    plot_data = function() {
+    plot = function() {
       # Summarizing data for use in plots.
-      self$summarize_data()
+      self$summarize()
 
       # Plotting ratios and responses, normalized to their respective averages,
       # for each `break_set` to understand temporal trends and how well the
@@ -286,17 +264,16 @@ COGASData <- R6::R6Class(
           norm_ratio = ratio / mean(ratio),
           .by = c(break_set, sample_id)
         ) %>%
-        dplyr::mutate(dplyr::across(
-          tidyselect::where(is.factor),
-          forcats::fct_drop
-        )) %>%
         tidyr::pivot_longer_spec(tibble::tribble(
           ~.name          , ~.value , ~type      ,
           "norm_response" , "value" , "Response" ,
           "norm_ratio"    , "value" , "Ratio"
         )) %>%
         dplyr::filter_out(sample_id == private$control, type == "Ratio") %>%
-        dplyr::mutate(type = forcats::as_factor(type)) %>%
+        dplyr::mutate(
+          dplyr::across(tidyselect::where(is.factor), forcats::fct_drop),
+          type = forcats::as_factor(type)
+        ) %>%
         ggplot2::ggplot(ggplot2::aes(
           x = sample_set,
           y = value,
@@ -310,7 +287,7 @@ COGASData <- R6::R6Class(
           group = interaction(break_set, sample_id, type)
         )) +
         ggplot2::geom_point(ggplot2::aes(shape = type), size = 2) +
-        ggplot2::scale_color_viridis_d(name = "Sample ID", option = "turbo") +
+        ggplot2::scale_color_discrete(name = "Sample ID") +
         ggplot2::scale_linetype_manual(name = NULL, values = c(3, 1)) +
         ggplot2::scale_shape_manual(name = NULL, values = c(1, 19)) +
         ggplot2::guides(
@@ -325,7 +302,7 @@ COGASData <- R6::R6Class(
         ggplot2::theme_bw()
 
       # Getting unnested ratios for density plots.
-      unnested <- private$ratio_mc[private$cleaned_data$sample_set, ] %>%
+      unnested <- private$ratio_mc %>%
         tibble::as_tibble(.name_repair = "unique_quiet") %>%
         dplyr::bind_cols(private$cleaned_data) %>%
         tidyr::pivot_longer(tidyselect::starts_with("..."))
@@ -354,7 +331,7 @@ COGASData <- R6::R6Class(
 
       ribbon_df <- dens_summ %>%
         dplyr::select(sample_id, std_int:exp_dens) %>%
-        tidyr::unnest(!sample_id)
+        tidyr::unnest_longer(!sample_id)
 
       # Plotting distribution of each replicate ratio by sample id, overlaid
       # with their location and uncertainty estimates.
@@ -399,7 +376,7 @@ COGASData <- R6::R6Class(
           data = private$cleaned_data,
           linewidth = 1.5
         ) +
-        ggplot2::scale_fill_viridis_d(name = "Break Set") +
+        ggplot2::scale_fill_discrete(name = "Break Set") +
         ggplot2::labs(x = "Ratio", y = NULL) +
         ggplot2::coord_flip() +
         ggplot2::facet_wrap(
@@ -421,9 +398,7 @@ COGASData <- R6::R6Class(
 
       private$nkp_rsq <- sigma_decomp$r_sq
       private$nkp_neff <- sigma_decomp$n_eff
-      private$mean_ratio_sigma <- sigma_decomp$A / sigma_decomp$n_eff
-
-      private$samp_corr_plot <- .corr_plot(private$mean_ratio_sigma)
+      private$samp_corr_plot <- .corr_plot(sigma_decomp$A)
       private$repl_corr_plot <- .corr_plot(sigma_decomp$B)
 
       invisible(self)
@@ -444,26 +419,22 @@ COGASData <- R6::R6Class(
         control = private$control,
         zero_gas = private$zero_gas,
         cf = private$cf,
-        ucf = private$ucf,
-        nkp_rsq = private$nkp_rsq,
-        nkp_neff = private$nkp_neff
+        ucf = private$ucf
       )
     },
 
     #' @description
-    #' Get all private attributes containing MC samples. If all attributes are
+    #' Get all private attributes containing matrices. If all attributes are
     #' not needed at the same time, it can be convenient to select a specific
-    #' one from the function call, i.e. `get_mc()$response_mc`.
+    #' one from the function call, i.e. `get_mats()$response_mc`.
     #'
     #' @return A `list` of attributes.
-    get_mc = function() {
+    get_mats = function() {
       list(
         response_mc = private$response_mc,
         control_mc = private$control_mc,
         ratio_mc = private$ratio_mc,
-        response_sigma = private$response_sigma,
-        ratio_sigma = private$ratio_sigma,
-        mean_ratio_sigma = private$mean_ratio_sigma
+        ratio_sigma = private$ratio_sigma
       )
     },
 
@@ -546,14 +517,8 @@ COGASData <- R6::R6Class(
     # `matrix`: Monte Carlo samples for ratios.
     ratio_mc = NULL,
 
-    # `matrix`: Covariance matrix for responses.
-    response_sigma = NULL,
-
     # `matrix`: Covariance matrix for ratios.
     ratio_sigma = NULL,
-
-    # `matrix`: Covariance matrix for ratio means from NKP decomposition.
-    mean_ratio_sigma = NULL,
 
     # [tibble::tibble]: Raw data from the current analysis.
     raw_data = NULL,
@@ -637,7 +602,7 @@ COGASData <- R6::R6Class(
           is_control = sample_id == private$control,
           # Replacing resulting `NA` values from `lag`.
           dplyr::across(tidyselect::where(is.logical), \(col) {
-            dplyr::replace_values(col, NA ~ TRUE)
+            dplyr::coalesce(col, TRUE)
           }),
           sample_set = cumsum(is_diff_break | is_diff_samp),
           control_set = cumsum(is_control & (is_diff_break | is_diff_samp))
@@ -651,10 +616,9 @@ COGASData <- R6::R6Class(
         dplyr::select(!date:is_control)
     },
 
-    # This function takes the raw data from the current analysis and produces
-    # summary statistics for the associated time series data. Implementation of
-    # a robust time series framework will be provided in the future for
-    # modelling instrument response dynamics.
+    # This function summarizes the raw data depending on the collection method
+    # used. Implementation of a robust time series framework will be provided
+    # in the future for modelling instrument response dynamics.
     method_summ = function(raw, n = defaults$N, ...) {
       if (private$method == misc$TIME_SERIES) {
         raw %>%
@@ -671,13 +635,11 @@ COGASData <- R6::R6Class(
       }
     },
 
-    # This function takes the raw data from the current analysis and performs
-    # operations depending on the selected instrument.
+    # This function adds a resolution uncertainty component to the realized
+    # measurement uncertainties depending on the selected instrument. These
+    # values are based on digital resolution of the instrument and assume a
+    # uniform distribution for the uncertainty about any particular response.
     instrument_calc = function(raw) {
-      # Adding quantization error to uncertainties before propagating.
-      # These values are based on digital resolution of instrument
-      # and assuming a uniform distribution for the uncertainty about any
-      # particular response.
       resolution <- if (private$instrument == instruments$HORIBA_NDIR) {
         if (private$compound == compounds$CARBON_DIOXIDE) {
           1e-2

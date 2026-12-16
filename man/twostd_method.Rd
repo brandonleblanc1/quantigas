@@ -4,7 +4,7 @@
 \alias{twostd_method}
 \title{Two-Standard Method (Linear Interpolation)}
 \usage{
-twostd_method(cal_obj, filt_samples = "")
+twostd_method(cal_obj, filt_samples = defaults$FILT_SAMPLES)
 }
 \arguments{
 \item{cal_obj}{(\link{CalData})

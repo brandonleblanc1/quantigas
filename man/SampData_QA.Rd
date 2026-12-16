@@ -17,8 +17,8 @@ access to its public and private attributes and methods.
   \itemize{
     \item \href{#method-SampData_QA-initialize}{\code{SampData_QA$new()}}
     \item \href{#method-SampData_QA-print}{\code{SampData_QA$print()}}
-    \item \href{#method-SampData_QA-calc_amounts}{\code{SampData_QA$calc_amounts()}}
-    \item \href{#method-SampData_QA-plot_data}{\code{SampData_QA$plot_data()}}
+    \item \href{#method-SampData_QA-calculate}{\code{SampData_QA$calculate()}}
+    \item \href{#method-SampData_QA-plot}{\code{SampData_QA$plot()}}
     \item \href{#method-SampData_QA-get_data}{\code{SampData_QA$get_data()}}
     \item \href{#method-SampData_QA-get_plots}{\code{SampData_QA$get_plots()}}
     \item \href{#method-SampData_QA-clone}{\code{SampData_QA$clone()}}
@@ -26,11 +26,11 @@ access to its public and private attributes and methods.
 }
 \if{html}{\out{<details open><summary>Inherited methods</summary>
 <ul>
-  <li><span class="pkg-link" data-pkg="quantigas" data-topic="COGASData" data-id="clean_data"><a href='../../quantigas/html/COGASData.html#method-COGASData-clean_data'><code>COGASData$clean_data()</code></a></span></li>
   <li><span class="pkg-link" data-pkg="quantigas" data-topic="COGASData" data-id="get_info"><a href='../../quantigas/html/COGASData.html#method-COGASData-get_info'><code>COGASData$get_info()</code></a></span></li>
   <li><span class="pkg-link" data-pkg="quantigas" data-topic="COGASData" data-id="save_object"><a href='../../quantigas/html/COGASData.html#method-COGASData-save_object'><code>COGASData$save_object()</code></a></span></li>
-  <li><span class="pkg-link" data-pkg="quantigas" data-topic="COGASData" data-id="summarize_data"><a href='../../quantigas/html/COGASData.html#method-COGASData-summarize_data'><code>COGASData$summarize_data()</code></a></span></li>
-  <li><span class="pkg-link" data-pkg="quantigas" data-topic="SampData" data-id="get_mc"><a href='../../quantigas/html/SampData.html#method-SampData-get_mc'><code>SampData$get_mc()</code></a></span></li>
+  <li><span class="pkg-link" data-pkg="quantigas" data-topic="COGASData" data-id="summarize"><a href='../../quantigas/html/COGASData.html#method-COGASData-summarize'><code>COGASData$summarize()</code></a></span></li>
+  <li><span class="pkg-link" data-pkg="quantigas" data-topic="SampData" data-id="clean"><a href='../../quantigas/html/SampData.html#method-SampData-clean'><code>SampData$clean()</code></a></span></li>
+  <li><span class="pkg-link" data-pkg="quantigas" data-topic="SampData" data-id="get_mats"><a href='../../quantigas/html/SampData.html#method-SampData-get_mats'><code>SampData$get_mats()</code></a></span></li>
 </ul>
 </details>}}
 \if{html}{\out{<hr>}}
@@ -80,18 +80,17 @@ fractions
 }
 
 \if{html}{\out{<hr>}}
-\if{html}{\out{<a id="method-SampData_QA-calc_amounts"></a>}}
-\if{latex}{\out{\hypertarget{method-SampData_QA-calc_amounts}{}}}
-\subsection{\code{SampData_QA$calc_amounts()}}{
+\if{html}{\out{<a id="method-SampData_QA-calculate"></a>}}
+\if{latex}{\out{\hypertarget{method-SampData_QA-calculate}{}}}
+\subsection{\code{SampData_QA$calculate()}}{
   Calculate amount fractions and uncertainties for unknown samples, and
 additionally calculate differences between the certified amount
-fractions and the current calculations. The parameters needed in the
-call to
-\href{SampData#method-SampData-calc_amounts}{\code{SampData$calc_amounts()}} must
-be passed through \code{...}.
+fractions and the current estimates The parameters needed in the
+call to \href{#method-SampData-calculate}{\code{SampData$calculate()}} must be
+passed through \code{...}.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
-    \preformatted{SampData_QA$calc_amounts(...)}
+    \preformatted{SampData_QA$calculate(...)}
     \if{html}{\out{</div>}}
   }
   \subsection{Arguments}{
@@ -107,16 +106,13 @@ be passed through \code{...}.
 }
 
 \if{html}{\out{<hr>}}
-\if{html}{\out{<a id="method-SampData_QA-plot_data"></a>}}
-\if{latex}{\out{\hypertarget{method-SampData_QA-plot_data}{}}}
-\subsection{\code{SampData_QA$plot_data()}}{
+\if{html}{\out{<a id="method-SampData_QA-plot"></a>}}
+\if{latex}{\out{\hypertarget{method-SampData_QA-plot}{}}}
+\subsection{\code{SampData_QA$plot()}}{
   Generate useful diagnostic plots for the current analysis.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
-    \preformatted{SampData_QA$plot_data(
-  units = defaults$UNITS,
-  interactive = defaults$INTERACTIVE
-)}
+    \preformatted{SampData_QA$plot(units = defaults$UNITS, interactive = defaults$INTERACTIVE)}
     \if{html}{\out{</div>}}
   }
   \subsection{Arguments}{
