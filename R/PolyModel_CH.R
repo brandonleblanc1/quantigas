@@ -135,7 +135,7 @@ PolyModel_CH <- R6::R6Class(
     #' @return The calling object invisibly.
     train = function(train_models = defaults$TRAIN_MODELS) {
       # Setting up for parallel processing.
-      future::plan(future::multisession, workers = length(model_num))
+      future::plan(future::multisession, workers = length(train_models))
 
       private$models <- private$build_models() %>%
         dplyr::filter(model_num %in% train_models) %>%
@@ -236,15 +236,14 @@ PolyModel_CH <- R6::R6Class(
       rho_mc <- private$p_mc[2:(private$n_std + 1), ]
       xi_mc <- self$predict(rho_mc, FALSE)
       S_fit <- cov(t(rbind(rho_mc, xi_mc)))
-
-      n <- 2 * private$n_std
-      S <- matrix(0, nrow = n, ncol = n)
-      S[1:(n / 2), 1:(n / 2)] <- private$r_sigma
-      S[(n / 2 + 1):n, (n / 2 + 1):n] <- if (drop_tau) {
-        private$c_sigma
-      } else {
-        private$c_sigma + model_info$tau^2 * diag(private$n_std)
-      }
+      S <- matrix(c(1, 0, 0, 0), 2) %x%
+        private$r_sigma +
+        matrix(c(0, 0, 0, 1), 2) %x%
+          (if (drop_tau) {
+            private$c_sigma
+          } else {
+            private$c_sigma + model_info$tau^2 * diag(private$n_std)
+          })
 
       resid <- c(model_info$r_resid[[1]], model_info$c_resid[[1]])
       S_resid <- S - S_fit
@@ -256,6 +255,7 @@ PolyModel_CH <- R6::R6Class(
       }
 
       # Summarizing residuals for both ratios and amounts fractions.
+      n <- nrow(S)
       private$sim_summ <- tibble::tibble(
         sample_id = private$cal_data$sample_id,
         rho = model_info$rho[[1]],
@@ -410,7 +410,7 @@ PolyModel_CH <- R6::R6Class(
         checkSymmetry = FALSE
       )
 
-      -sum(loglik_r, loglik_c)
+      -(loglik_r + loglik_c)
     },
 
     # Run the optimization algorithm for the specified model.

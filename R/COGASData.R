@@ -287,7 +287,7 @@ COGASData <- R6::R6Class(
           group = interaction(break_set, sample_id, type)
         )) +
         ggplot2::geom_point(ggplot2::aes(shape = type), size = 2) +
-        ggplot2::scale_color_discrete(name = "Sample ID") +
+        ggplot2::scale_color_viridis_d(name = "Sample ID", option = "turbo") +
         ggplot2::scale_linetype_manual(name = NULL, values = c(3, 1)) +
         ggplot2::scale_shape_manual(name = NULL, values = c(1, 19)) +
         ggplot2::guides(

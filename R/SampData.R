@@ -179,10 +179,45 @@ SampData <- R6::R6Class(
           names = summ_cols,
           too_few = "align_start"
         )
-      private$amount_sigma <- `dimnames<-`(
-        summ$sigma,
-        list(private$amounts$sample_id, private$amounts$sample_id)
-      )
+
+      private$amount_sigma <- if (inherits(model_obj, "ModelBuilder")) {
+        n_std <- nrow(model_obj$get_data()$cal_data)
+        n_samp <- nrow(private$amounts)
+        names_c <- c(
+          private$amounts$sample_id,
+          model_obj$get_data()$cal_data$sample_id
+        )
+
+        r_summ <- .gls_mean(
+          private$cleaned_data$ratio,
+          private$ratio_sigma,
+          1 * outer(groups, levels(groups), FUN = "==")
+        )
+        r_mc <- mvtnorm::rmvnorm(
+          length(control_mc),
+          mean = r_summ$mu,
+          sigma = r_summ$sigma
+        ) %>%
+          t()
+        rho_mc <- model_obj$get_mats()$p_mc[2:(n_std + 1), ]
+        amt_mc <- rbind(
+          control_mc,
+          model_obj$predict(r_mc),
+          model_obj$predict(rho_mc, FALSE)
+        )
+
+        S_c <- `dimnames<-`(
+          robustbase::covMcd(t(amt_mc))$cov,
+          list(names_c, names_c)
+        )
+        S_c[seq_len(n_samp), seq_len(n_samp)] <- summ$sigma
+        S_c
+      } else {
+        `dimnames<-`(
+          summ$sigma,
+          list(private$amounts$sample_id, private$amounts$sample_id)
+        )
+      }
 
       invisible(self)
     },

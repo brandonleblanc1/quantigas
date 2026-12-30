@@ -19,7 +19,7 @@
 
 .nkp_decomp <- function(sigma, m, n) {
   A_names <- purrr::map(dimnames(sigma), unique)
-  B_names <- purrr::map_chr(seq_len(n), \(num) paste0("Repl", num))
+  B_names <- purrr::map_chr(seq_len(n), \(num) paste0("Rep", num))
 
   # Filtering sigma in the case of unequal sample sizes.
   if (!all(dim(sigma) == rep(m * n, 2))) {

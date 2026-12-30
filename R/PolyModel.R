@@ -121,7 +121,7 @@ PolyModel <- R6::R6Class(
       r_vals <- seq(
         min(private$cal_data$r),
         max(private$cal_data$r),
-        length = 200
+        length = 1000
       )
       c_vals <- self$predict(r_vals)
       q68 <- apply(c_vals, 1, \(row) {

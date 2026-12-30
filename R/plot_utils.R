@@ -78,7 +78,7 @@ publication_theme <- function() {
 
 .corr_plot <- function(sigma) {
   corr <- stats::cov2cor(sigma)
-  corr[!lower.tri(corr, diag = TRUE)] <- 0
+  corr[!lower.tri(corr, diag = TRUE)] <- NA
 
   corr %>%
     tibble::as_tibble(.name_repair = "unique_quiet", rownames = "var_x") %>%
@@ -91,7 +91,7 @@ publication_theme <- function() {
       forcats::as_factor
     )) %>%
     ggplot2::ggplot(ggplot2::aes(x = var_x, y = var_y, fill = r)) +
-    ggplot2::geom_tile(color = "white") +
+    ggplot2::geom_tile() +
     ggplot2::geom_text(
       ggplot2::aes(
         label = dplyr::if_else(
@@ -106,6 +106,7 @@ publication_theme <- function() {
       low = "#195b89",
       mid = "white",
       high = "#934944",
+      na.value = "white",
       midpoint = 0,
       limits = c(-1, 1)
     ) +
