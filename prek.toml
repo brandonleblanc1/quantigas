@@ -1,0 +1,27 @@
+[[repos]]
+repo = "builtin"
+hooks = [
+  { id = "check-toml" },
+  { id = "check-merge-conflict" },
+  { id = "check-illegal-windows-names" },
+  { id = "end-of-file-fixer" },
+  { id = "mixed-line-ending" },
+  { id = "trailing-whitespace" },
+]
+
+[[repos]]
+repo = "https://github.com/etiennebacher/jarl-pre-commit"
+rev = "1.0.0"
+hooks = [
+  { id = "jarl-check" },
+]
+
+[[repos]]
+repo = "https://github.com/posit-dev/air-pre-commit"
+rev = "0.13.0"
+hooks = [{ id = "air-format" }]
+
+[[repos]]
+repo = "https://github.com/tombi-toml/tombi-pre-commit"
+rev = "v1.11.3"
+hooks = [{ id = "tombi-format" }]

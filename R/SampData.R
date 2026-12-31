@@ -185,7 +185,7 @@ SampData <- R6::R6Class(
         n_samp <- nrow(private$amounts)
         names_c <- c(
           private$amounts$sample_id,
-          model_obj$get_data()$cal_data$sample_id
+          rownames(model_obj$get_mats()$c_sigma)
         )
 
         r_summ <- .gls_mean(
@@ -206,12 +206,9 @@ SampData <- R6::R6Class(
           model_obj$predict(rho_mc, FALSE)
         )
 
-        S_c <- `dimnames<-`(
-          robustbase::covMcd(t(amt_mc))$cov,
-          list(names_c, names_c)
-        )
+        S_c <- robustbase::covMcd(t(amt_mc))$cov
         S_c[seq_len(n_samp), seq_len(n_samp)] <- summ$sigma
-        S_c
+        `dimnames<-`(S_c, list(names_c, names_c))
       } else {
         `dimnames<-`(
           summ$sigma,

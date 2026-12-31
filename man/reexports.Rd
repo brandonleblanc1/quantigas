@@ -13,4 +13,3 @@ below to see their documentation.
 \describe{
   \item{magrittr}{\code{\link[magrittr:\%>\%]{\%>\%}}}
 }}
-

@@ -1,0 +1,8 @@
+[lint]
+extend-select = ["DPLYR"]
+exclude = ["rv/"]
+default-exclude = true
+check-roxygen = false
+
+[lint.assignment]
+operator = "<-"
